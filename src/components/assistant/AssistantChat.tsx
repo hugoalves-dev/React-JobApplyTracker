@@ -33,7 +33,12 @@ const SOURCE_LABELS: Record<AssistantSource, string> = {
   APPLICATION_STATS: 'Application statistics',
   APPLICATION_TIMELINE: 'Application timeline',
   DASHBOARD_SUMMARY: 'Dashboard summary',
+  PROFILE_MATCH: 'Profile match',
+  APPLICATION_AGGREGATION: 'Application aggregation',
 }
+
+/** These messages are written for end users by the backend and contain no provider details. */
+const USER_FACING_ERRORS: readonly AssistantErrorCode[] = ['RESPONSE_INCOMPLETE', 'TIMEOUT']
 
 interface AssistantChatProps {
   mobile: boolean
@@ -163,7 +168,9 @@ export function AssistantChat({ mobile, onClose }: AssistantChatProps) {
           ? 'The assistant request could not be sent. Please try again.'
           : errorCode === 'RATE_LIMITED'
             ? 'Gemini rate limit exceeded.'
-            : 'The assistant is temporarily unavailable.'
+            : providerError && USER_FACING_ERRORS.includes(providerError.code)
+              ? providerError.message
+              : 'The assistant is temporarily unavailable.'
 
         setNow(Date.now())
         setMessages((current) => current.map((message) => {
@@ -340,7 +347,7 @@ export function AssistantChat({ mobile, onClose }: AssistantChatProps) {
                     : <span className="animate-pulse text-mono-9">Thinking…</span>}
                   {!!message.sources?.length && (
                     <div className="mt-2 border-t border-mono-e5 pt-2 text-[10px] text-mono-9">
-                      {message.sources.map((source) => SOURCE_LABELS[source]).join(' · ')}
+                      {message.sources.map((source) => SOURCE_LABELS[source]).filter(Boolean).join(' · ')}
                     </div>
                   )}
                 </div>

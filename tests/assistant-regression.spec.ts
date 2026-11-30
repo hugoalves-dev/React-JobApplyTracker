@@ -127,4 +127,58 @@ test.describe('Ask ApplyWell conversation regression', () => {
     await expect(dialog.getByText('The assistant request could not be sent. Please try again.')).toBeVisible()
     await expect(dialog.getByText('The assistant is temporarily unavailable.')).toBeHidden()
   })
+
+  test('ends Thinking on a truncated-answer error and frees the input for a retry (issue #114)', async ({ page }) => {
+    await setupAuthed(page)
+
+    let attempts = 0
+    await page.route('**/api/v1/assistant/chat', async (route) => {
+      attempts += 1
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: attempts === 1
+          ? 'event: error\ndata: {"code":"RESPONSE_INCOMPLETE","message":"The assistant could not finish this answer. Try again or ask a narrower question."}\n\n'
+          : [
+              'event: token\ndata: {"content":"Acme: 3 ghostings."}\n\n',
+              'event: complete\ndata: {"sources":["APPLICATION_AGGREGATION"]}\n\n',
+            ].join(''),
+      })
+    })
+
+    await page.goto('/dashboard')
+    await page.getByRole('button', { name: 'Open Ask ApplyWell' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Ask ApplyWell' })
+    await dialog.getByPlaceholder('Ask about your applications…').fill('Qual a empresa que mais me deu Ghosting nesse ano?')
+    await dialog.getByRole('button', { name: 'Send message' }).click()
+
+    await expect(dialog.getByText('The assistant could not finish this answer.', { exact: false })).toBeVisible()
+    await expect(dialog.getByText('Thinking…')).toHaveCount(0)
+    await expect(dialog.getByLabel('Message', { exact: true })).toBeEnabled()
+
+    await dialog.getByRole('button', { name: 'Retry message' }).click()
+    await expect(dialog.getByText('Acme: 3 ghostings.')).toBeVisible()
+    await expect(dialog.getByText('Application aggregation')).toBeVisible()
+    await expect(dialog.getByText('Qual a empresa que mais me deu Ghosting nesse ano?')).toHaveCount(1)
+  })
+
+  test('treats a stream that closes without a terminal event as a failure', async ({ page }) => {
+    await setupAuthed(page)
+
+    await page.route('**/api/v1/assistant/chat', (route) => route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: 'event: token\ndata: {"content":"half an ans"}\n\n',
+    }))
+
+    await page.goto('/dashboard')
+    await page.getByRole('button', { name: 'Open Ask ApplyWell' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Ask ApplyWell' })
+    await dialog.getByPlaceholder('Ask about your applications…').fill('hello')
+    await dialog.getByRole('button', { name: 'Send message' }).click()
+
+    await expect(dialog.getByText('The assistant is temporarily unavailable.')).toBeVisible()
+    await expect(dialog.getByLabel('Message failed')).toBeVisible()
+    await expect(dialog.getByLabel('Message', { exact: true })).toBeEnabled()
+  })
 })

@@ -1,6 +1,7 @@
 import { refreshAccessToken, resolveBaseUrl } from '@/lib/api'
 import { isValidAssistantConversationId } from '@/lib/assistantConversation'
 import { createSseParser } from '@/lib/sse'
+import { readSseStream, SseIdleTimeoutError } from '@/lib/sseStream'
 import { useAuthStore } from '@/store/authStore'
 
 export type AssistantSource =
@@ -9,8 +10,15 @@ export type AssistantSource =
   | 'APPLICATION_STATS'
   | 'APPLICATION_TIMELINE'
   | 'DASHBOARD_SUMMARY'
+  | 'PROFILE_MATCH'
+  | 'APPLICATION_AGGREGATION'
 
-export type AssistantErrorCode = 'RATE_LIMITED' | 'PROVIDER_UNAVAILABLE'
+export type AssistantErrorCode = 'RATE_LIMITED' | 'PROVIDER_UNAVAILABLE' | 'RESPONSE_INCOMPLETE' | 'TIMEOUT'
+
+const ERROR_CODES: readonly AssistantErrorCode[] = ['RATE_LIMITED', 'PROVIDER_UNAVAILABLE', 'RESPONSE_INCOMPLETE', 'TIMEOUT']
+
+/** Longer than the server's stream timeout plus grace, so the server's own error event wins normally. */
+const STREAM_IDLE_TIMEOUT_MS = 90_000
 
 interface AssistantErrorPayload {
   code?: AssistantErrorCode
@@ -69,6 +77,7 @@ export async function streamAssistantMessage(
   message: string,
   handlers: StreamHandlers,
   signal: AbortSignal,
+  idleTimeoutMs = STREAM_IDLE_TIMEOUT_MS,
 ): Promise<void> {
   if (!isValidAssistantConversationId(conversationId)) {
     throw new AssistantRequestError('Assistant conversation is unavailable')
@@ -112,7 +121,7 @@ export async function streamAssistantMessage(
     }
     if (event === 'error') {
       const payload = raw as AssistantErrorPayload
-      const code = payload.code === 'RATE_LIMITED' ? 'RATE_LIMITED' : 'PROVIDER_UNAVAILABLE'
+      const code = payload.code && ERROR_CODES.includes(payload.code) ? payload.code : 'PROVIDER_UNAVAILABLE'
       const retryAfterSeconds = typeof payload.retryAfterSeconds === 'number'
         && Number.isFinite(payload.retryAfterSeconds)
         && payload.retryAfterSeconds >= 0
@@ -125,15 +134,12 @@ export async function streamAssistantMessage(
       )
     }
   })
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    parser.push(decoder.decode(value, { stream: true }))
+  try {
+    await readSseStream(response.body, parser, idleTimeoutMs)
+  } catch (error) {
+    if (!(error instanceof SseIdleTimeoutError)) throw error
+    throw new AssistantStreamError('TIMEOUT', 'The assistant stopped responding. Please try again.')
   }
-  parser.push(decoder.decode())
-  parser.finish()
   if (providerError) throw providerError
   if (!completed) throw new Error('Assistant stream ended before completion')
 }
