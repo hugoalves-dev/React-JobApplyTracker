@@ -105,11 +105,9 @@ export interface ApplicationRequest {
   /** Required by the backend: whether an interview has been scheduled. */
   interviewScheduled: boolean
   nextStepDateTime?: string | null
-  /** Transitional legacy field; the form stops sending it in the stage cutover. */
-  status?: string | null
-  stage?: Stage
-  outcome?: Outcome | null
-  waitingOn?: WaitingOn | null
+  stage: Stage
+  outcome: Outcome | null
+  waitingOn: WaitingOn | null
   /** Required by the backend: whether the recruiter DM reminder is enabled. */
   recruiterDmReminderEnabled: boolean
   note?: string

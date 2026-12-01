@@ -9,12 +9,20 @@ import { Dialog } from '@/components/ui/Dialog'
 import { CenteredSpinner, ErrorNote, Spinner } from '@/components/ui/feedback'
 import { useAsync } from '@/hooks/useAsync'
 import { formatDateTime, toApiDate, toDateInputValue } from '@/lib/format'
-import { type ApplicationRequest } from '@/types'
+import { type ApplicationRequest, type Outcome, type Stage, type WaitingOn } from '@/types'
 import { requiresInterviewConfirmation } from '@/lib/interviews'
+import {
+  OPEN_LABEL,
+  STAGE_ORDER,
+  allowedOutcomes,
+  outcomeLabel,
+  stageLabel,
+  useStageCatalog,
+  waitingOnLabel,
+} from '@/lib/stages'
 import {
   createApplication,
   getApplication,
-  getStatuses,
   markDmSent,
   updateApplication,
 } from '@/api/applications'
@@ -25,14 +33,16 @@ interface FormValues {
   recruiterName: string
   organization: string
   vacancyLink: string
-  status: string
+  /** Empty only while a legacy record has not been given a stage. */
+  stage: Stage | ''
+  outcome: Outcome | ''
+  waitingOn: WaitingOn
   applicationDate: string
   nextStepDate: string
   nextStepTime: string
   note: string
   platform: string
   baseResumeId: string
-  toSendLater: boolean
   markDmSent: boolean
   interviewCount: number
 }
@@ -42,14 +52,15 @@ const EMPTY: FormValues = {
   recruiterName: '',
   organization: '',
   vacancyLink: '',
-  status: 'RH',
+  stage: 'APPLIED',
+  outcome: '',
+  waitingOn: 'COMPANY',
   applicationDate: '',
   nextStepDate: '',
   nextStepTime: '',
   note: '',
   platform: '',
   baseResumeId: '',
-  toSendLater: false,
   markDmSent: false,
   interviewCount: 0,
 }
@@ -68,8 +79,10 @@ function buildRequest(
     recruiterName: values.recruiterName.trim() || undefined,
     organization: values.organization.trim() || undefined,
     vacancyLink: values.vacancyLink.trim() || undefined,
-    status: values.toSendLater ? null : values.status,
-    applicationDate: toApiDate(values.applicationDate),
+    stage: values.stage as Stage,
+    outcome: values.outcome || null,
+    waitingOn: values.outcome || values.stage === 'DRAFT' ? null : values.waitingOn,
+    applicationDate: values.stage === 'DRAFT' ? null : toApiDate(values.applicationDate),
     nextStepDateTime: nextStep,
     note: values.note.trim() || undefined,
     platform: values.platform.trim() || undefined,
@@ -122,11 +135,7 @@ export default function ApplicationForm() {
     'Could not load resumes.',
   )
 
-  const statuses = useAsync(
-    () => getStatuses(),
-    [],
-    'Could not load status options.',
-  )
+  useStageCatalog()
 
   // hydrate the form once the application loads
   useEffect(() => {
@@ -139,14 +148,15 @@ export default function ApplicationForm() {
       recruiterName: app.recruiterName ?? '',
       organization: app.organization ?? '',
       vacancyLink: app.vacancyLink ?? '',
-      status: app.toSendLater ? (statuses.data?.[0] ?? 'RH') : (app.status ?? statuses.data?.[0] ?? 'RH'),
-      applicationDate: app.toSendLater ? '' : toDateInputValue(app.applicationDate),
+      stage: app.stage ?? '',
+      outcome: app.outcome ?? '',
+      waitingOn: app.waitingOn ?? 'COMPANY',
+      applicationDate: app.stage === 'DRAFT' ? '' : toDateInputValue(app.applicationDate),
       nextStepDate: next ? `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}` : '',
       nextStepTime: next ? `${pad(next.getHours())}:${pad(next.getMinutes())}` : '',
       note: app.note ?? '',
       platform: app.platform ?? '',
       baseResumeId: '',
-      toSendLater: app.toSendLater ?? !app.applicationDate,
       markDmSent: !!app.recruiterDmSentAt,
       interviewCount: app.interviewCount ?? 0,
     })
@@ -156,14 +166,24 @@ export default function ApplicationForm() {
     setAlreadyDmSent(!!app.recruiterDmSentAt)
   }, [existing.data, reset])
 
-  const toSendLater = watch('toSendLater')
+  const stage = watch('stage')
+  const outcome = watch('outcome')
   const markDm = watch('markDmSent')
+  const isDraft = stage === 'DRAFT'
+  const legacyStatus = existing.data && !existing.data.stage ? (existing.data.legacyStatus ?? existing.data.status) : null
+  const outcomeOptions = stage ? allowedOutcomes(stage) : []
+
+  // An outcome the new stage does not allow (e.g. HIRED after leaving OFFER) is dropped, not silently sent.
+  useEffect(() => {
+    if (outcome && stage && !allowedOutcomes(stage).includes(outcome)) setValue('outcome', '', { shouldDirty: true })
+    if (stage === 'DRAFT') setValue('applicationDate', '', { shouldDirty: true })
+  }, [stage, outcome, setValue])
 
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null)
     try {
       const payload = buildRequest(values, reminderEnabled, interviewScheduled, rhAcceptedConnection)
-      if (requiresInterviewConfirmation(existing.data?.status, payload.status ?? null)) {
+      if (requiresInterviewConfirmation(existing.data?.stage ?? null, payload.stage)) {
         const completed = await new Promise<boolean | null>((resolve) => {
           setInterviewConfirmation({ resolve })
         })
@@ -239,31 +259,48 @@ export default function ApplicationForm() {
             <Input id="vacancyLink" className="mono" placeholder="https://…" {...register('vacancyLink')} />
           </Field>
 
-          <Field
-            label="Status"
-            htmlFor="status"
-            error={statuses.error ?? undefined}
-          >
-            {statuses.loading ? (
-              <div className="flex items-center gap-2 py-2 text-xs text-mono-9">
-                <Spinner />
-                Loading statuses…
-              </div>
-            ) : (
-              <Select id="status" disabled={toSendLater} {...register('status')}>
-                {(statuses.data ?? []).map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </Select>
-            )}
+          {legacyStatus && (
+            <div className="sm:col-span-2 rounded border border-mono-e5 border-l-[3px] border-l-mono-2 bg-surface-highlight px-3.5 py-2.5 text-[13px] text-mono-2">
+              Status antigo: "{legacyStatus}". Escolha a etapa para salvar.
+            </div>
+          )}
+          <Field label="Stage" htmlFor="stage" error={errors.stage?.message}>
+            <Select id="stage" {...register('stage', { required: 'Choose a stage' })}>
+              {!stage && <option value="">— Choose a stage —</option>}
+              {STAGE_ORDER.map((key) => (
+                <option key={key} value={key}>
+                  {stageLabel(key)}
+                </option>
+              ))}
+            </Select>
           </Field>
+          <Field label="Outcome" htmlFor="outcome">
+            <Select id="outcome" disabled={!stage} {...register('outcome')}>
+              <option value="">{OPEN_LABEL}</option>
+              {outcomeOptions.map((key) => (
+                <option key={key} value={key}>
+                  {outcomeLabel(key)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {stage && !isDraft && !outcome && (
+            <Field label="Waiting on" full htmlFor="waitingOn-COMPANY">
+              <div role="radiogroup" aria-label="Waiting on" className="flex gap-5 py-2 text-[13px] text-mono-2">
+                {(['COMPANY', 'CANDIDATE'] as const).map((key) => (
+                  <label key={key} className="flex items-center gap-2">
+                    <input id={`waitingOn-${key}`} type="radio" value={key} {...register('waitingOn')} />
+                    {waitingOnLabel(key)}
+                  </label>
+                ))}
+              </div>
+            </Field>
+          )}
           <Field label="Application Date" htmlFor="applicationDate">
             <Input
               id="applicationDate"
               type="date"
-              disabled={toSendLater}
+              disabled={isDraft}
               {...register('applicationDate')}
             />
           </Field>
@@ -355,19 +392,6 @@ export default function ApplicationForm() {
               onChange={setInterviewScheduled}
             />
           </ToggleRow>
-          <ToggleRow title="To Send Later" sub="Keep as a draft and remind me to send it">
-            <Switch
-              aria-label="To send later"
-              checked={toSendLater}
-              onChange={(v) => {
-                setValue('toSendLater', v, { shouldDirty: true })
-                if (v) {
-                  setValue('applicationDate', '', { shouldDirty: true })
-                  setValue('status', '', { shouldDirty: true })
-                }
-              }}
-            />
-          </ToggleRow>
           <ToggleRow title="Mark DM Sent" sub="I've already messaged the recruiter directly">
             <Checkbox
               aria-label="Mark DM sent"
@@ -384,7 +408,7 @@ export default function ApplicationForm() {
           <Button type="button" onClick={() => setResumeDialog(true)}>
             Create Resume
           </Button>
-          <Button type="submit" variant="primary" disabled={isSubmitting}>
+          <Button type="submit" variant="primary" disabled={isSubmitting || !stage}>
             {isSubmitting ? <Spinner className="border-mono-5 border-t-mono-w" /> : 'Save'}
           </Button>
         </div>
@@ -402,7 +426,7 @@ export default function ApplicationForm() {
         }
       >
         Did you actually attend an interview for this application? Choose Yes to add one
-        completed interview, or No to save the status without increasing the count.
+        completed interview, or No to save the stage without increasing the count.
         Scheduled or cancelled interviews and asynchronous technical tests do not count.
       </Dialog>
 
