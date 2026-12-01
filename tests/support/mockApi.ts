@@ -8,6 +8,7 @@ import {
   MOCK_SUMMARY,
   MOCK_USER,
   seedApplications,
+  STAGE_CATALOG,
 } from './data'
 
 const TOKEN = 'mock-access-token'
@@ -101,6 +102,8 @@ export async function installMockApi(page: Page, options: MockOptions = {}): Pro
     if (path === '/google-drive/status') return json(route, { connected: false })
 
     // ---- applications collection ----
+    if (path === '/applications/stages' && method === 'GET') return json(route, STAGE_CATALOG)
+
     if (path === '/applications/statuses' && method === 'GET')
       return json(route, [
         'RH', 'Pending HR Response', 'Pending Hiring Manager Response',
@@ -117,6 +120,11 @@ export async function installMockApi(page: Page, options: MockOptions = {}): Pro
       let list = (isArchived ? archived : active).slice()
       const status = q.get('status')
       if (status) list = list.filter((a) => a.status === status)
+      const stage = q.get('stage')
+      if (stage) list = list.filter((a) => a.stage === stage)
+      const outcome = q.get('outcome')
+      if (outcome) list = list.filter((a) => a.outcome === outcome)
+      if (q.get('ghosting') === 'true') list = list.filter((a) => a.ghosting)
       const recruiter = q.get('recruiterName')
       if (recruiter)
         list = list.filter((a) => (a.recruiterName ?? '').toLowerCase().includes(recruiter.toLowerCase()))
@@ -147,7 +155,8 @@ export async function installMockApi(page: Page, options: MockOptions = {}): Pro
       const created: Application = {
         id: `app-${Date.now()}`,
         vacancyName: body.vacancyName ?? 'Untitled',
-        status: body.status ?? 'RH',
+        stage: body.stage ?? 'APPLIED',
+        outcome: body.outcome ?? null,
         archived: false,
         ...body,
       } as Application
@@ -211,6 +220,14 @@ export async function installMockApi(page: Page, options: MockOptions = {}): Pro
         archived.unshift({ ...app, archived: true })
         return json(route, app)
       }
+    }
+
+    const stageMatch = path.match(/^\/applications\/([^/]+)\/stage$/)
+    if (stageMatch && method === 'PATCH') {
+      const idx = active.findIndex((a) => a.id === stageMatch[1])
+      if (idx < 0) return json(route, { message: 'not found' }, 404)
+      active[idx] = { ...active[idx], ...(request.postDataJSON() as Partial<Application>), legacyStatus: null }
+      return json(route, active[idx])
     }
 
     const patchMatch = path.match(/^\/applications\/([^/]+)\/(status|reminder|mark-dm-sent)$/)

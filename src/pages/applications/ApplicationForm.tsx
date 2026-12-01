@@ -163,7 +163,7 @@ export default function ApplicationForm() {
     setSubmitError(null)
     try {
       const payload = buildRequest(values, reminderEnabled, interviewScheduled, rhAcceptedConnection)
-      if (requiresInterviewConfirmation(existing.data?.status, payload.status)) {
+      if (requiresInterviewConfirmation(existing.data?.status, payload.status ?? null)) {
         const completed = await new Promise<boolean | null>((resolve) => {
           setInterviewConfirmation({ resolve })
         })

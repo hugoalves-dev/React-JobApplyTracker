@@ -40,6 +40,22 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number]
 /** Pseudo-status the backend uses for drafts queued to send later. */
 export const TO_SEND_LATER_STATUS = 'TO_SEND_LATER'
 
+export type Stage = 'DRAFT' | 'APPLIED' | 'RECRUITER_SCREEN' | 'HIRING_MANAGER' | 'ASSESSMENT' | 'INTERVIEW' | 'OFFER'
+export type Outcome = 'HIRED' | 'REJECTED' | 'ROLE_CANCELLED' | 'WITHDREW'
+export type WaitingOn = 'COMPANY' | 'CANDIDATE'
+
+export interface StageOption {
+  key: string
+  label: string
+  description: string
+}
+
+export interface StageCatalog {
+  stages: StageOption[]
+  outcomes: StageOption[]
+  waitingOn: StageOption[]
+}
+
 export interface Application {
   id: string
   vacancyName: string
@@ -50,8 +66,17 @@ export interface Application {
   rhAcceptedConnection?: boolean
   interviewScheduled?: boolean
   nextStepDateTime?: string | null
-  status: string | null
+  /** Legacy status, read-only; mirrors legacy writes during the rollout. Use `stage`/`outcome`. */
+  status?: string | null
   previousStatus?: string | null
+  /** Null only on records the migration could not convert (see `legacyStatus`). */
+  stage?: Stage | null
+  outcome?: Outcome | null
+  waitingOn?: WaitingOn | null
+  /** Original legacy status, present only while the record has no stage. */
+  legacyStatus?: string | null
+  /** Calculated by the backend: open, waiting on the company, no update for 30 days. */
+  ghosting?: boolean
   recruiterDmReminderEnabled?: boolean
   recruiterDmSentAt?: string | null
   note?: string | null
@@ -80,7 +105,11 @@ export interface ApplicationRequest {
   /** Required by the backend: whether an interview has been scheduled. */
   interviewScheduled: boolean
   nextStepDateTime?: string | null
-  status: string | null
+  /** Transitional legacy field; the form stops sending it in the stage cutover. */
+  status?: string | null
+  stage?: Stage
+  outcome?: Outcome | null
+  waitingOn?: WaitingOn | null
   /** Required by the backend: whether the recruiter DM reminder is enabled. */
   recruiterDmReminderEnabled: boolean
   note?: string
@@ -103,7 +132,9 @@ export interface ApplicationPatch {
   rhAcceptedConnection?: boolean
   interviewScheduled?: boolean
   nextStepDateTime?: string | null
-  status?: string | null
+  stage?: Stage
+  outcome?: Outcome | null
+  waitingOn?: WaitingOn | null
   recruiterDmReminderEnabled?: boolean
   note?: string | null
   interviewCount?: number
