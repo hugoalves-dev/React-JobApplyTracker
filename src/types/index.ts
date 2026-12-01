@@ -18,27 +18,6 @@ export interface AuthResponse {
   user: User
 }
 
-/**
- * Canonical application status values served by GET /api/v1/applications/statuses.
- * Used as a static fallback for non-form UI (charts, labels, filters).
- * The ApplicationForm always fetches live values from the API.
- */
-export const APPLICATION_STATUSES = [
-  'RH',
-  'Pending HR Response',
-  'Pending Hiring Manager Response',
-  'Technical Test',
-  'Pending Technical Test Response',
-  'Offer Negotiation',
-  'Ghosting',
-  'Rejected',
-  'Approved',
-] as const
-
-export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number]
-
-/** Pseudo-status the backend uses for drafts queued to send later. */
-export const TO_SEND_LATER_STATUS = 'TO_SEND_LATER'
 
 export type Stage = 'DRAFT' | 'APPLIED' | 'RECRUITER_SCREEN' | 'HIRING_MANAGER' | 'ASSESSMENT' | 'INTERVIEW' | 'OFFER'
 export type Outcome = 'HIRED' | 'REJECTED' | 'ROLE_CANCELLED' | 'WITHDREW'
@@ -150,7 +129,9 @@ export interface ApplicationPage {
 export interface ApplicationQuery {
   /** Global free-text query matched across every meaningful field on the backend. */
   search?: string
-  status?: string
+  stage?: Stage
+  outcome?: Outcome
+  ghosting?: boolean
   vacancyName?: string
   recruiterName?: string
   organization?: string
@@ -163,7 +144,6 @@ export interface ApplicationQuery {
   interviewScheduled?: boolean
   recruiterDmReminderEnabled?: boolean
   rhAcceptedConnection?: boolean
-  toSendLater?: boolean
   interviewCountMin?: number
   interviewCountMax?: number
   archived?: boolean
@@ -246,7 +226,8 @@ export type ExportTrigger = 'MANUAL' | 'SCHEDULED' | 'RUN_NOW'
  * list uses, except `archived: null`, which covers active *and* archived rows.
  */
 export interface ExportFilters {
-  status?: string[]
+  stage?: Stage[]
+  outcome?: Outcome[]
   search?: string | null
   organization?: string | null
   platform?: string | null

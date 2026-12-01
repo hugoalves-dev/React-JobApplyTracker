@@ -66,5 +66,3 @@ export const getOverdue = () =>
 export const getLinkMetadata = (url: string) =>
   unwrap(api.get<LinkMetadata>('/applications/link-metadata', { params: { url } }))
 
-/** Transitional: removed once the form and exports read the stage catalog. */
-export const getStatuses = () => unwrap(api.get<string[]>('/applications/statuses'))

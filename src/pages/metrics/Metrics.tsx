@@ -7,8 +7,8 @@ import { CalendarIcon } from '@/components/ui/icons'
 import { useAsync } from '@/hooks/useAsync'
 import { getApplications } from '@/api/applications'
 import { getDashboardSummary } from '@/api/dashboard'
-import { familyOf, STATUS_FAMILY_LABEL, STATUS_FAMILY_ORDER, STATUS_SHORT_LABEL, STATUS_DISPLAY_ORDER } from '@/lib/statuses'
-import type { Application } from '@/types'
+import { LEGACY_LABEL, OUTCOMES, STAGE_ORDER, isLegacy, outcomeLabel, stageIndex, stageLabel, useStageCatalog } from '@/lib/stages'
+import type { Application, Stage } from '@/types'
 import { Funnel, LineChart, HBars, type Bar } from '@/components/metrics/charts'
 
 const RANGES = [
@@ -42,7 +42,8 @@ function weeklyVolume(apps: Application[]): { label: string; value: number }[] {
 
 export default function Metrics() {
   const [range, setRange] = useState('90')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [stageFilter, setStageFilter] = useState<Stage | ''>('')
+  useStageCatalog()
 
   const { data, loading, error } = useAsync(
     async () => {
@@ -60,38 +61,36 @@ export default function Metrics() {
     if (!data) return null
     const days = range === 'all' ? null : Number(range)
     let apps = data.apps.filter((a) => withinRange(a, days))
-    if (statusFilter) apps = apps.filter((a) => familyOf(a.status) === statusFilter)
-
-    const counts: Record<string, number> = {}
-    for (const fam of STATUS_FAMILY_ORDER) counts[fam] = 0
-    for (const app of apps) counts[familyOf(app.status)] += 1
-
-    const statusCounts: Record<string, number> = {}
-    for (const app of apps) {
-      const s = app.status ?? 'To Send Later'
-      statusCounts[s] = (statusCounts[s] || 0) + 1
-    }
+    if (stageFilter) apps = apps.filter((a) => a.stage === stageFilter)
 
     const total = apps.length
-    const reached = (...fams: string[]) => fams.reduce((sum, f) => sum + (counts[f] || 0), 0)
+    const converted = apps.filter((a) => !isLegacy(a))
+    // A closed application still counts for every stage up to the one it reached.
+    const reached = (stage: Stage) => converted.filter((a) => stageIndex(a.stage) >= stageIndex(stage)).length
 
     const funnel = [
       { label: 'Applications', value: total },
-      { label: 'Applied', value: total - counts.draft },
-      { label: 'Interview', value: reached('replied', 'interview', 'offer') },
-      { label: 'Tech Test', value: reached('interview', 'offer') },
-      { label: 'Offer', value: counts.offer },
+      { label: 'Applied', value: reached('APPLIED') },
+      { label: 'Contato', value: reached('RECRUITER_SCREEN') },
+      { label: stageLabel('ASSESSMENT'), value: reached('ASSESSMENT') },
+      { label: stageLabel('INTERVIEW'), value: reached('INTERVIEW') },
+      { label: stageLabel('OFFER'), value: reached('OFFER') },
+      { label: outcomeLabel('HIRED'), value: converted.filter((a) => a.outcome === 'HIRED').length },
     ]
 
-    const byStatus: Bar[] = STATUS_DISPLAY_ORDER
-      .filter((s) => (statusCounts[s] ?? 0) > 0)
-      .map((s) => ({
-        label: STATUS_SHORT_LABEL[s] ?? s,
-        value: statusCounts[s] ?? 0,
-      }))
+    const openByStage: Bar[] = STAGE_ORDER.map((stage) => ({
+      label: stageLabel(stage),
+      value: converted.filter((a) => a.stage === stage && !a.outcome).length,
+    }))
+    const closedByOutcome: Bar[] = OUTCOMES.map((outcome) => ({
+      label: outcomeLabel(outcome),
+      value: converted.filter((a) => a.outcome === outcome).length,
+    }))
+    const legacy: Bar = { label: LEGACY_LABEL, value: total - converted.length }
+    const byStage = [...openByStage, ...closedByOutcome, legacy].filter((bar) => bar.value > 0)
 
-    return { funnel, byStatus, weekly: weeklyVolume(apps), total }
-  }, [data, range, statusFilter])
+    return { funnel, byStage, weekly: weeklyVolume(apps), total }
+  }, [data, range, stageFilter])
 
   return (
     <Page>
@@ -114,15 +113,15 @@ export default function Metrics() {
           </select>
         </span>
         <Select
-          aria-label="Status family filter"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Stage filter"
+          value={stageFilter}
+          onChange={(e) => setStageFilter(e.target.value as Stage | '')}
           className="w-auto min-w-[150px]"
         >
-          <option value="">All statuses</option>
-          {STATUS_FAMILY_ORDER.map((fam) => (
-            <option key={fam} value={fam}>
-              {STATUS_FAMILY_LABEL[fam]}
+          <option value="">All stages</option>
+          {STAGE_ORDER.map((stage) => (
+            <option key={stage} value={stage}>
+              {stageLabel(stage)}
             </option>
           ))}
         </Select>
@@ -134,16 +133,16 @@ export default function Metrics() {
       {data && computed && !loading && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel className="lg:col-span-2">
-            <PanelHead title="Conversion Funnel" count="applied → offer" />
+            <PanelHead title="Conversion Funnel" count="applied → hired" />
             <div className="px-[18px] pb-5 pt-[18px]">
               <Funnel steps={computed.funnel} />
             </div>
           </Panel>
 
           <Panel>
-            <PanelHead title="Applications by Status" />
+            <PanelHead title="Applications by Stage" />
             <div className="px-[18px] pb-5 pt-[18px]">
-              <HBars bars={computed.byStatus} />
+              <HBars bars={computed.byStage} />
             </div>
           </Panel>
 

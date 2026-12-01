@@ -270,3 +270,30 @@ test.describe('Application form', () => {
     await expect(page.getByText('Vacancy name is required')).toBeVisible()
   })
 })
+
+test.describe('Stage filters', () => {
+  test('the quick filter sends the stage', async ({ page }) => {
+    await setupAuthed(page)
+    await page.goto('/applications')
+    const request = page.waitForRequest((r) => r.url().includes('/applications?') && r.url().includes('stage=ASSESSMENT'))
+    await page.getByLabel('Filter by stage').selectOption('ASSESSMENT')
+    await request
+    await expect(page.getByRole('row', { name: /Senior Frontend Engineer/ })).toBeVisible()
+    await expect(page.getByRole('row', { name: /UX Engineer/ })).toHaveCount(0)
+  })
+
+  test('advanced filters send outcome and ghosting', async ({ page }) => {
+    await setupAuthed(page)
+    await page.goto('/applications')
+    await page.getByRole('button', { name: /Advanced/ }).click()
+    await page.getByLabel('Outcome', { exact: true }).selectOption('REJECTED')
+    const outcomeRequest = page.waitForRequest((r) => r.url().includes('outcome=REJECTED'))
+    await outcomeRequest
+    await page.getByLabel('Outcome', { exact: true }).selectOption('')
+    const ghostRequest = page.waitForRequest((r) => r.url().includes('ghosting=true'))
+    await page.getByLabel('Only ghosting').check()
+    await ghostRequest
+    await expect(page.getByRole('row', { name: /Design Systems Lead/ })).toBeVisible()
+    await expect(page.getByRole('row', { name: /UX Engineer/ })).toHaveCount(0)
+  })
+})

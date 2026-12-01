@@ -8,7 +8,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { getDashboardSummary } from '@/api/dashboard'
 import { getApplications, getOverdue } from '@/api/applications'
 import { useGamificationStore } from '@/store/gamificationStore'
-import { TO_SEND_LATER_STATUS, type Application, type DashboardSummary } from '@/types'
+import { type Application, type DashboardSummary } from '@/types'
 
 function buildMetrics(summary: DashboardSummary, streakDays: number): Metric[] {
   const total = summary.totalApplications || 0
@@ -64,7 +64,7 @@ export default function Dashboard() {
       const [summary, overdue, toSend] = await Promise.all([
         getDashboardSummary(),
         getOverdue().catch(() => [] as Application[]),
-        getApplications({ status: TO_SEND_LATER_STATUS, size: 8 })
+        getApplications({ stage: 'DRAFT', size: 8 })
           .then((p) => p.applications ?? [])
           .catch(() => [] as Application[]),
       ])
