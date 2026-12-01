@@ -156,7 +156,7 @@ test.describe('Restoring an archived application', () => {
   test('leaves the status untouched', async ({ page }) => {
     await setupAuthed(page)
     const row = await openArchivedTab(page)
-    await expect(row).toContainText('Rejected')
+    await expect(row).toContainText('Rejeitada')
 
     await row.getByRole('button', { name: 'Restore' }).click()
     await expect(restoredNote(page)).toBeVisible()
@@ -164,7 +164,7 @@ test.describe('Restoring an archived application', () => {
     await page.getByRole('button', { name: /^active/i }).click()
     const restoredRow = page.getByRole('row', { name: ARCHIVED_ROW })
     await expect(restoredRow).toBeVisible()
-    await expect(restoredRow).toContainText('Rejected')
+    await expect(restoredRow).toContainText('Rejeitada')
   })
 
   test('shows an error and keeps the row when the request fails', async ({ page }) => {
@@ -204,9 +204,9 @@ test.describe('Status and archive independence', () => {
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page).toHaveURL(/\/applications$/)
 
-    // Still on the active tab.
+    // Still on the active tab, now closed as rejected.
     const row = page.getByRole('row', { name: /Product Designer, Growth/ })
-    await expect(row).toBeVisible()
+    await expect(row).toContainText('Rejeitada')
 
     // Nothing archived it behind the user's back.
     expect(mutations.filter((m) => m.includes('/archive'))).toEqual([])

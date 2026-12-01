@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import { Link } from 'react-router-dom'
 import { formatDate, formatDateTime } from '@/lib/format'
-import { StatusBadge } from '@/components/ui/StatusBadge'
+import { PhaseBadge } from '@/components/ui/PhaseBadge'
 import { Spinner } from '@/components/ui/feedback'
 import {
   ArchiveIcon,
@@ -27,7 +27,7 @@ interface Column {
 const COLUMNS: Column[] = [
   { key: 'vacancyName', label: 'Vacancy', sortable: true },
   { key: 'recruiterName', label: 'Recruiter', sortable: true },
-  { key: 'status', label: 'Status', sortable: true },
+  { key: 'status', label: 'Stage', sortable: true },
   { key: 'applicationDate', label: 'Applied', sortable: true },
   { key: 'nextStepDateTime', label: 'Next Step', sortable: true },
   { key: 'note', label: 'Note' },
@@ -98,7 +98,7 @@ export function ApplicationsTable({
               </td>
               <td className="px-3.5 py-[11px] align-middle">{app.recruiterName || '—'}</td>
               <td className="px-3.5 py-[11px] align-middle">
-                <StatusBadge status={app.status} />
+                <PhaseBadge app={app} />
               </td>
               <td className="px-3.5 py-[11px] align-middle font-mono text-[12.5px] text-mono-2">
                 {formatDate(app.applicationDate)}

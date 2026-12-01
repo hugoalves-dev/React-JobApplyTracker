@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Panel, PanelHead } from '@/components/ui/Panel'
-import { StatusBadge } from '@/components/ui/StatusBadge'
+import { PhaseBadge } from '@/components/ui/PhaseBadge'
 import { Button } from '@/components/ui/Button'
 import { relativeDue } from '@/lib/format'
 import type { Application } from '@/types'
@@ -53,7 +53,7 @@ export function ListPanel({ title, items, showDue, viewAllTo, emptyLabel }: List
                   {relativeDue(app.nextStepDateTime)}
                 </div>
               )}
-              <StatusBadge status={app.status} />
+              <PhaseBadge app={app} />
             </button>
           ))}
         </div>
