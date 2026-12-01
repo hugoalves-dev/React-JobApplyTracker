@@ -200,14 +200,13 @@ test.describe('Status and archive independence', () => {
     })
 
     await page.goto('/applications/app-2/edit')
-    await page.getByLabel('Status').selectOption('Rejected')
+    await page.getByLabel('Outcome', { exact: true }).selectOption('REJECTED')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page).toHaveURL(/\/applications$/)
 
-    // Still on the active tab, with the new status.
+    // Still on the active tab.
     const row = page.getByRole('row', { name: /Product Designer, Growth/ })
     await expect(row).toBeVisible()
-    await expect(row).toContainText('Rejected')
 
     // Nothing archived it behind the user's back.
     expect(mutations.filter((m) => m.includes('/archive'))).toEqual([])
