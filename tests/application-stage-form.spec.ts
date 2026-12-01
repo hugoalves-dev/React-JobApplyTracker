@@ -84,3 +84,37 @@ test('closing hides waiting-on and sends it as null; hired needs an offer', asyn
   await page.getByRole('dialog', { name: 'Did you complete an interview?' }).getByRole('button', { name: 'No, keep count' }).click()
   expect((await request).postDataJSON()).toMatchObject({ stage: 'OFFER', outcome: 'ROLE_CANCELLED', waitingOn: null })
 })
+
+test('a hired record opens with its outcome selected', async ({ page }) => {
+  await setupAuthed(page)
+  await page.route('**/api/v1/applications/app-hired', (route) =>
+    route.fulfill({
+      json: {
+        id: 'app-hired', vacancyName: 'Hired Role', status: 'Approved', stage: 'OFFER', outcome: 'HIRED',
+        waitingOn: null, ghosting: false, applicationDate: new Date().toISOString(), archived: false,
+      },
+    }),
+  )
+  await page.goto('/applications/app-hired/edit')
+  await expect(page.getByLabel('Outcome', { exact: true })).toHaveValue('HIRED')
+  await expect(page.getByLabel('Stage', { exact: true })).toHaveValue('OFFER')
+})
+
+test('an open stage without an application date is caught in the form', async ({ page }) => {
+  await setupAuthed(page)
+  await page.route('**/api/v1/applications/app-nodate', (route) =>
+    route.fulfill({
+      json: {
+        id: 'app-nodate', vacancyName: 'No Date Role', status: 'RH', legacyStatus: 'RH', stage: null,
+        outcome: null, waitingOn: null, ghosting: false, applicationDate: null, archived: false,
+      },
+    }),
+  )
+  const puts: unknown[] = []
+  page.on('request', (r) => { if (r.method() === 'PUT') puts.push(r.postDataJSON()) })
+  await page.goto('/applications/app-nodate/edit')
+  await page.getByLabel('Stage', { exact: true }).selectOption('APPLIED')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Application date is required')).toBeVisible()
+  expect(puts).toEqual([])
+})

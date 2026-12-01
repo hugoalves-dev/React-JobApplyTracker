@@ -118,6 +118,7 @@ export default function ApplicationForm() {
     register,
     handleSubmit,
     reset,
+    getValues,
     watch,
     setValue,
     formState: { errors, isSubmitting, isDirty },
@@ -275,7 +276,7 @@ export default function ApplicationForm() {
             </Select>
           </Field>
           <Field label="Outcome" htmlFor="outcome">
-            <Select id="outcome" disabled={!stage} {...register('outcome')}>
+            <Select id="outcome" disabled={!stage} {...register('outcome')} value={outcome}>
               <option value="">{OPEN_LABEL}</option>
               {outcomeOptions.map((key) => (
                 <option key={key} value={key}>
@@ -296,12 +297,21 @@ export default function ApplicationForm() {
               </div>
             </Field>
           )}
-          <Field label="Application Date" htmlFor="applicationDate">
+          <Field
+            label="Application Date"
+            required={!isDraft}
+            htmlFor="applicationDate"
+            error={errors.applicationDate?.message}
+          >
             <Input
               id="applicationDate"
               type="date"
               disabled={isDraft}
-              {...register('applicationDate')}
+              aria-invalid={!!errors.applicationDate}
+              {...register('applicationDate', {
+                validate: (value) =>
+                  getValues('stage') === 'DRAFT' || !!value || 'Application date is required',
+              })}
             />
           </Field>
 

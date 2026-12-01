@@ -46,3 +46,26 @@ test('the board groups open applications by stage and closed ones together', asy
   await expect(column('Encerradas')).toContainText('Rejeitada')
   await expect(page.getByRole('region', { name: 'Status antigo' })).toHaveCount(0)
 })
+
+test('the board trusts the backend ghosting flag and never recomputes it', async ({ page }) => {
+  await setupAuthed(page)
+  await page.route('**/api/v1/applications?**', (route) =>
+    route.fulfill({
+      json: {
+        applications: [
+          {
+            id: 'arch-ghost', vacancyName: 'Archived Stale Role', stage: 'APPLIED', outcome: null,
+            waitingOn: 'COMPANY', ghosting: false, archived: true,
+            applicationDate: '2026-01-01', updatedAt: '2026-01-02T00:00:00',
+          },
+        ],
+        pageNumber: 0, pageSize: 12, totalElements: 1, totalPages: 1,
+      },
+    }),
+  )
+  await page.goto('/applications')
+  await page.getByRole('tab', { name: 'Board' }).click()
+  const column = page.getByRole('region', { name: 'Candidatura enviada' })
+  await expect(column).toContainText('Archived Stale Role')
+  await expect(column).not.toContainText('ghosting')
+})

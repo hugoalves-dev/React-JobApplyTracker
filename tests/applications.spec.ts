@@ -248,6 +248,7 @@ test.describe('Application form', () => {
 
     await page.getByLabel('Vacancy Name').fill('QA Engineer')
     await page.getByLabel('Organization').fill('Playwright Inc')
+    await page.getByLabel('Application Date').fill('2026-11-30')
     await page.getByRole('button', { name: 'Save' }).click()
 
     await expect(page).toHaveURL(/\/applications$/)

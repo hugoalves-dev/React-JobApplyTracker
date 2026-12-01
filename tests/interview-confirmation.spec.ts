@@ -94,7 +94,7 @@ test('new application confirms a completed interview before saving', async ({ pa
   await setupAuthed(page)
   await page.goto('/applications/new')
   await page.getByLabel('Vacancy Name *', { exact: true }).fill('Interview test')
-  await page.getByLabel('Application Date', { exact: true }).fill('2026-01-01')
+  await page.getByLabel('Application Date *', { exact: true }).fill('2026-01-01')
   await page.getByLabel('Stage', { exact: true }).selectOption('RECRUITER_SCREEN')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   const request = page.waitForRequest(r => r.method() === 'POST' && r.url().endsWith('/applications'))
