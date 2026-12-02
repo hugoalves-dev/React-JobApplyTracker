@@ -66,6 +66,17 @@ const day = (offset: number) => {
   return d.toISOString()
 }
 
+/** Mirrors the backend conversion so mocked records look like migrated ones. */
+const STAGE_OF: Record<string, Pick<Application, 'stage' | 'outcome' | 'waitingOn' | 'ghosting'>> = {
+  RH: { stage: 'APPLIED', outcome: null, waitingOn: null, ghosting: false },
+  'Pending HR Response': { stage: 'RECRUITER_SCREEN', outcome: null, waitingOn: 'COMPANY', ghosting: false },
+  'Pending Hiring Manager Response': { stage: 'HIRING_MANAGER', outcome: null, waitingOn: 'COMPANY', ghosting: false },
+  'Technical Test': { stage: 'ASSESSMENT', outcome: null, waitingOn: null, ghosting: false },
+  'Offer Negotiation': { stage: 'OFFER', outcome: null, waitingOn: null, ghosting: false },
+  Rejected: { stage: 'APPLIED', outcome: 'REJECTED', waitingOn: null, ghosting: false },
+  Ghosting: { stage: 'APPLIED', outcome: null, waitingOn: 'COMPANY', ghosting: true },
+}
+
 export function seedApplications(): Application[] {
   return [
     mk('app-1', 'Senior Frontend Engineer', 'Linear', 'Priya Nayar', 'Technical Test', -7, 2, true),
@@ -102,6 +113,9 @@ export function seedApplications(): Application[] {
       nextStepDateTime: nextOffset === null ? null : day(nextOffset),
       status: status ?? null,
       toSendLater: status === null,
+      ...(status === null
+        ? { stage: 'DRAFT', outcome: null, waitingOn: null, ghosting: false }
+        : STAGE_OF[status]),
       // interviewScheduled is now an independent flag; app-1 is the seeded example.
       interviewScheduled: id === 'app-1',
       recruiterDmReminderEnabled: true,
@@ -121,9 +135,34 @@ export const ARCHIVED_APP: Application = {
   organization: 'Render',
   recruiterName: 'Old Recruiter',
   status: 'Rejected',
+  stage: 'APPLIED',
+  outcome: 'REJECTED',
+  ghosting: false,
   applicationDate: day(-90),
   nextStepDateTime: null,
   archived: true,
   recruiterDmReminderEnabled: false,
   note: null,
+}
+
+export const STAGE_CATALOG = {
+  stages: [
+    { key: 'DRAFT', label: 'Rascunho', description: 'Not sent yet.' },
+    { key: 'APPLIED', label: 'Candidatura enviada', description: 'Application sent.' },
+    { key: 'RECRUITER_SCREEN', label: 'Triagem com RH', description: 'A human recruiter replied.' },
+    { key: 'HIRING_MANAGER', label: 'Etapa com gestor', description: 'Talked with the hiring manager.' },
+    { key: 'ASSESSMENT', label: 'Teste técnico', description: 'Technical test received.' },
+    { key: 'INTERVIEW', label: 'Entrevistas', description: 'Interview round.' },
+    { key: 'OFFER', label: 'Proposta', description: 'Offer received.' },
+  ],
+  outcomes: [
+    { key: 'HIRED', label: 'Contratado', description: 'Hired.' },
+    { key: 'REJECTED', label: 'Rejeitada', description: 'Explicit rejection.' },
+    { key: 'ROLE_CANCELLED', label: 'Vaga cancelada', description: 'Role cancelled.' },
+    { key: 'WITHDREW', label: 'Desisti', description: 'Candidate gave up.' },
+  ],
+  waitingOn: [
+    { key: 'COMPANY', label: 'Empresa', description: 'The company owes the next reply.' },
+    { key: 'CANDIDATE', label: 'Eu', description: 'The candidate owes the next move.' },
+  ],
 }

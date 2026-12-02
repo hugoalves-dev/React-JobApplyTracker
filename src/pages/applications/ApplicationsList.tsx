@@ -9,7 +9,8 @@ import { ConfirmDialog } from '@/components/ui/Dialog'
 import { CenteredSpinner, EmptyState, ErrorNote, SuccessNote } from '@/components/ui/feedback'
 import { FilterIcon, PlusIcon, SearchIcon } from '@/components/ui/icons'
 import { cn, errorMessage } from '@/lib/utils'
-import { STATUS_OPTIONS } from '@/lib/statuses'
+import { OUTCOMES, STAGE_ORDER, outcomeLabel, stageLabel, useStageCatalog } from '@/lib/stages'
+import type { Outcome, Stage } from '@/types'
 import { useAsync } from '@/hooks/useAsync'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -30,7 +31,7 @@ type View = 'table' | 'board'
 const SORT_OPTIONS = [
   { value: 'applicationDate,desc', label: 'Sort: Applied date' },
   { value: 'nextStepDateTime,asc', label: 'Sort: Next step' },
-  { value: 'status,asc', label: 'Sort: Status' },
+  { value: 'status,asc', label: 'Sort: Stage' },
   { value: 'vacancyName,asc', label: 'Sort: Vacancy A–Z' },
 ]
 
@@ -38,7 +39,9 @@ const PAGE_SIZE = 12
 
 /** Per-field advanced filter form. Everything is stored as a string for controlled inputs. */
 interface AdvancedFilters {
-  status: string
+  stage: Stage | ''
+  outcome: Outcome | ''
+  ghosting: boolean
   vacancyName: string
   recruiterName: string
   organization: string
@@ -54,11 +57,12 @@ interface AdvancedFilters {
   interviewScheduled: string
   recruiterDmReminderEnabled: string
   rhAcceptedConnection: string
-  toSendLater: string
 }
 
 const EMPTY_ADVANCED: AdvancedFilters = {
-  status: '',
+  stage: '',
+  outcome: '',
+  ghosting: false,
   vacancyName: '',
   recruiterName: '',
   organization: '',
@@ -73,7 +77,6 @@ const EMPTY_ADVANCED: AdvancedFilters = {
   interviewScheduled: '',
   recruiterDmReminderEnabled: '',
   rhAcceptedConnection: '',
-  toSendLater: '',
 }
 
 const text = (v: string): string | undefined => (v.trim() ? v.trim() : undefined)
@@ -86,7 +89,8 @@ export default function ApplicationsList() {
   const [tab, setTab] = useState<Tab>('active')
   const [view, setView] = useState<View>('table')
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
+  const [stage, setStage] = useState<Stage | ''>('')
+  useStageCatalog()
   const [sort, setSort] = useState('applicationDate,desc')
   const [page, setPage] = useState(0)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -114,7 +118,7 @@ export default function ApplicationsList() {
   // Opening one clears the other so the two filtering modes never fight.
   const openAdvanced = () => {
     setSearch('')
-    setStatus('')
+    setStage('')
     setAdvancedOpen(true)
     setPage(0)
   }
@@ -139,7 +143,9 @@ export default function ApplicationsList() {
       const a = debouncedAdvanced
       return {
         ...base,
-        status: text(a.status),
+        stage: a.stage || undefined,
+        outcome: a.outcome || undefined,
+        ghosting: a.ghosting || undefined,
         vacancyName: text(a.vacancyName),
         recruiterName: text(a.recruiterName),
         organization: text(a.organization),
@@ -154,15 +160,14 @@ export default function ApplicationsList() {
         interviewScheduled: tri(a.interviewScheduled),
         recruiterDmReminderEnabled: tri(a.recruiterDmReminderEnabled),
         rhAcceptedConnection: tri(a.rhAcceptedConnection),
-        toSendLater: tri(a.toSendLater),
       }
     }
     return {
       ...base,
       search: debouncedSearch || undefined,
-      status: status || undefined,
+      stage: stage || undefined,
     }
-  }, [tab, advancedOpen, debouncedSearch, debouncedAdvanced, status, sort, page])
+  }, [tab, advancedOpen, debouncedSearch, debouncedAdvanced, stage, sort, page])
 
   const { data, loading, error } = useAsync(
     () => getApplications(query),
@@ -281,18 +286,18 @@ export default function ApplicationsList() {
               />
             </label>
             <Select
-              aria-label="Filter by status"
-              value={status}
+              aria-label="Filter by stage"
+              value={stage}
               onChange={(e) => {
-                setStatus(e.target.value)
+                setStage(e.target.value as Stage | '')
                 setPage(0)
               }}
               className="w-auto min-w-[140px]"
             >
-              <option value="">All statuses</option>
-              {STATUS_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
+              <option value="">All stages</option>
+              {STAGE_ORDER.map((key) => (
+                <option key={key} value={key}>
+                  {stageLabel(key)}
                 </option>
               ))}
             </Select>
@@ -388,19 +393,44 @@ export default function ApplicationsList() {
                 onChange={(e) => setAdv({ note: e.target.value })}
               />
             </Field>
-            <Field label="Status" htmlFor="f-status">
+            <Field label="Stage" htmlFor="f-stage">
               <Select
-                id="f-status"
-                value={advanced.status}
-                onChange={(e) => setAdv({ status: e.target.value })}
+                id="f-stage"
+                value={advanced.stage}
+                onChange={(e) => setAdv({ stage: e.target.value as Stage | '' })}
               >
-                <option value="">Any status</option>
-                {STATUS_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
+                <option value="">Any stage</option>
+                {STAGE_ORDER.map((key) => (
+                  <option key={key} value={key}>
+                    {stageLabel(key)}
                   </option>
                 ))}
               </Select>
+            </Field>
+            <Field label="Outcome" htmlFor="f-outcome">
+              <Select
+                id="f-outcome"
+                value={advanced.outcome}
+                onChange={(e) => setAdv({ outcome: e.target.value as Outcome | '' })}
+              >
+                <option value="">Any outcome</option>
+                {OUTCOMES.map((key) => (
+                  <option key={key} value={key}>
+                    {outcomeLabel(key)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Ghosting" htmlFor="f-ghosting">
+              <label className="flex items-center gap-2 py-2 text-[13px] text-mono-2">
+                <input
+                  id="f-ghosting"
+                  type="checkbox"
+                  checked={advanced.ghosting}
+                  onChange={(e) => setAdv({ ghosting: e.target.checked })}
+                />
+                Only ghosting
+              </label>
             </Field>
             <Field label="Applied from" htmlFor="f-appfrom">
               <Input
@@ -482,17 +512,6 @@ export default function ApplicationsList() {
                 id="f-accepted"
                 value={advanced.rhAcceptedConnection}
                 onChange={(e) => setAdv({ rhAcceptedConnection: e.target.value })}
-              >
-                <option value="">Any</option>
-                <option value="true">Yes</option>
-                <option value="false">No</option>
-              </Select>
-            </Field>
-            <Field label="To send later" htmlFor="f-tosend">
-              <Select
-                id="f-tosend"
-                value={advanced.toSendLater}
-                onChange={(e) => setAdv({ toSendLater: e.target.value })}
               >
                 <option value="">Any</option>
                 <option value="true">Yes</option>

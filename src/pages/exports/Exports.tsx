@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/Toggle'
 import { Dialog, ConfirmDialog } from '@/components/ui/Dialog'
 import { CenteredSpinner, ErrorNote, Spinner } from '@/components/ui/feedback'
 import { useAsync } from '@/hooks/useAsync'
-import { getStatuses } from '@/api/applications'
+import { OUTCOMES, STAGE_ORDER, outcomeLabel, stageLabel, useStageCatalog } from '@/lib/stages'
 import {
   createExportSchedule,
   deleteExportSchedule,
@@ -25,11 +25,12 @@ import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   EXPORT_FORMATS,
-  TO_SEND_LATER_STATUS,
   type ExportColumnOption,
   type ExportExecution,
   type ExportExecutionPage,
   type ExportFilters,
+  type Outcome,
+  type Stage,
   type ExportFormat,
   type ExportFrequency,
   type ExportSchedule,
@@ -82,25 +83,25 @@ export function describeSchedule(schedule: ExportSchedule): string {
   return `${when} at ${schedule.time} · ${schedule.timezone}`
 }
 
-function StatusChips({
-  statuses,
+function Chips({
+  options,
   selected,
   onToggle,
 }: {
-  statuses: string[]
+  options: { key: string; label: string }[]
   selected: string[]
-  onToggle: (status: string) => void
+  onToggle: (key: string) => void
 }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {statuses.map((status) => {
-        const active = selected.includes(status)
+      {options.map(({ key, label }) => {
+        const active = selected.includes(key)
         return (
           <button
-            key={status}
+            key={key}
             type="button"
             aria-pressed={active}
-            onClick={() => onToggle(status)}
+            onClick={() => onToggle(key)}
             className={cn(
               'rounded border px-2.5 py-1 text-[12px] transition-colors',
               active
@@ -108,7 +109,7 @@ function StatusChips({
                 : 'border-mono-e5 bg-mono-w text-mono-5 hover:bg-mono-f5',
             )}
           >
-            {status === TO_SEND_LATER_STATUS ? 'To send later' : status}
+            {label}
           </button>
         )
       })}
@@ -116,20 +117,19 @@ function StatusChips({
   )
 }
 
-function ManualExportPanel({
-  statuses,
-  onExported,
-}: {
-  statuses: string[]
-  onExported: () => void
-}) {
+const toggle = <T extends string>(list: T[], key: T) =>
+  list.includes(key) ? list.filter((k) => k !== key) : [...list, key]
+
+function ManualExportPanel({ onExported }: { onExported: () => void }) {
+  useStageCatalog()
   const { data: columns } = useAsync<ExportColumnOption[]>(
     () => getExportColumns().catch(() => []),
     [],
   )
 
   const [format, setFormat] = useState<ExportFormat>('CSV')
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([])
+  const [selectedStages, setSelectedStages] = useState<Stage[]>([])
+  const [selectedOutcomes, setSelectedOutcomes] = useState<Outcome[]>([])
   const [organization, setOrganization] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -140,11 +140,6 @@ function ManualExportPanel({
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ fileName: string; recordCount: number; truncated: boolean } | null>(null)
 
-  const toggleStatus = (status: string) =>
-    setSelectedStatuses((current) =>
-      current.includes(status) ? current.filter((s) => s !== status) : [...current, status],
-    )
-
   const toggleColumn = (key: string) =>
     setSelectedColumns((current) => {
       const base = current ?? (columns ?? []).map((column) => column.key)
@@ -153,13 +148,14 @@ function ManualExportPanel({
 
   const filters: ExportFilters = useMemo(
     () => ({
-      status: selectedStatuses,
+      stage: selectedStages,
+      outcome: selectedOutcomes,
       organization: organization.trim() || null,
       applicationDateFrom: dateFrom || null,
       applicationDateTo: dateTo || null,
       archived: archivedFromScope(archiveScope),
     }),
-    [selectedStatuses, organization, dateFrom, dateTo, archiveScope],
+    [selectedStages, selectedOutcomes, organization, dateFrom, dateTo, archiveScope],
   )
 
   const handleDownload = async () => {
@@ -211,11 +207,18 @@ function ManualExportPanel({
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Status" full hint="No status selected exports every status.">
-            <StatusChips
-              statuses={[TO_SEND_LATER_STATUS, ...statuses]}
-              selected={selectedStatuses}
-              onToggle={toggleStatus}
+          <Field label="Stage" full hint="No stage selected exports every stage.">
+            <Chips
+              options={STAGE_ORDER.map((key) => ({ key, label: stageLabel(key) }))}
+              selected={selectedStages}
+              onToggle={(key) => setSelectedStages((current) => toggle(current, key as Stage))}
+            />
+          </Field>
+          <Field label="Outcome" full hint="No outcome selected exports open and closed applications.">
+            <Chips
+              options={OUTCOMES.map((key) => ({ key, label: outcomeLabel(key) }))}
+              selected={selectedOutcomes}
+              onToggle={(key) => setSelectedOutcomes((current) => toggle(current, key as Outcome))}
             />
           </Field>
 
@@ -813,7 +816,6 @@ function HistoryPanel({ refreshKey }: { refreshKey: number }) {
 }
 
 export default function Exports() {
-  const { data: statuses } = useAsync<string[]>(() => getStatuses().catch(() => []), [])
   const [historyKey, setHistoryKey] = useState(0)
   const refreshHistory = useCallback(() => setHistoryKey((key) => key + 1), [])
 
@@ -824,7 +826,7 @@ export default function Exports() {
         sub="Download your applications or schedule recurring backups to Google Drive"
       />
 
-      <ManualExportPanel statuses={statuses ?? []} onExported={refreshHistory} />
+      <ManualExportPanel onExported={refreshHistory} />
 
       <SectionLabel title="Automation" />
       <SchedulesPanel onExecutionStarted={refreshHistory} />

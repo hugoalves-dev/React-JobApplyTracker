@@ -33,7 +33,8 @@ test.describe('Exports', () => {
   })
 
   test('sends the selected filters with the request', async ({ page }) => {
-    await page.getByRole('button', { name: 'RH', exact: true }).click()
+    await page.getByRole('button', { name: 'Candidatura enviada', exact: true }).click()
+    await page.getByRole('button', { name: 'Rejeitada', exact: true }).click()
     await page.getByLabel('Organization').fill('ACME')
 
     const requestPromise = page.waitForRequest(
@@ -43,10 +44,12 @@ test.describe('Exports', () => {
 
     const body = (await requestPromise).postDataJSON() as {
       format: string
-      filters: { status: string[]; organization: string }
+      filters: { status?: string[]; stage: string[]; outcome: string[]; organization: string }
     }
     expect(body.format).toBe('CSV')
-    expect(body.filters.status).toEqual(['RH'])
+    expect(body.filters.stage).toEqual(['APPLIED'])
+    expect(body.filters.outcome).toEqual(['REJECTED'])
+    expect(body.filters.status ?? []).toEqual([])
     expect(body.filters.organization).toBe('ACME')
   })
 

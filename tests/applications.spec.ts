@@ -156,7 +156,7 @@ test.describe('Restoring an archived application', () => {
   test('leaves the status untouched', async ({ page }) => {
     await setupAuthed(page)
     const row = await openArchivedTab(page)
-    await expect(row).toContainText('Rejected')
+    await expect(row).toContainText('Rejeitada')
 
     await row.getByRole('button', { name: 'Restore' }).click()
     await expect(restoredNote(page)).toBeVisible()
@@ -164,7 +164,7 @@ test.describe('Restoring an archived application', () => {
     await page.getByRole('button', { name: /^active/i }).click()
     const restoredRow = page.getByRole('row', { name: ARCHIVED_ROW })
     await expect(restoredRow).toBeVisible()
-    await expect(restoredRow).toContainText('Rejected')
+    await expect(restoredRow).toContainText('Rejeitada')
   })
 
   test('shows an error and keeps the row when the request fails', async ({ page }) => {
@@ -200,14 +200,13 @@ test.describe('Status and archive independence', () => {
     })
 
     await page.goto('/applications/app-2/edit')
-    await page.getByLabel('Status').selectOption('Rejected')
+    await page.getByLabel('Outcome', { exact: true }).selectOption('REJECTED')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page).toHaveURL(/\/applications$/)
 
-    // Still on the active tab, with the new status.
+    // Still on the active tab, now closed as rejected.
     const row = page.getByRole('row', { name: /Product Designer, Growth/ })
-    await expect(row).toBeVisible()
-    await expect(row).toContainText('Rejected')
+    await expect(row).toContainText('Rejeitada')
 
     // Nothing archived it behind the user's back.
     expect(mutations.filter((m) => m.includes('/archive'))).toEqual([])
@@ -249,6 +248,7 @@ test.describe('Application form', () => {
 
     await page.getByLabel('Vacancy Name').fill('QA Engineer')
     await page.getByLabel('Organization').fill('Playwright Inc')
+    await page.getByLabel('Application Date').fill('2026-11-30')
     await page.getByRole('button', { name: 'Save' }).click()
 
     await expect(page).toHaveURL(/\/applications$/)
@@ -269,5 +269,32 @@ test.describe('Application form', () => {
 
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByText('Vacancy name is required')).toBeVisible()
+  })
+})
+
+test.describe('Stage filters', () => {
+  test('the quick filter sends the stage', async ({ page }) => {
+    await setupAuthed(page)
+    await page.goto('/applications')
+    const request = page.waitForRequest((r) => r.url().includes('/applications?') && r.url().includes('stage=ASSESSMENT'))
+    await page.getByLabel('Filter by stage').selectOption('ASSESSMENT')
+    await request
+    await expect(page.getByRole('row', { name: /Senior Frontend Engineer/ })).toBeVisible()
+    await expect(page.getByRole('row', { name: /UX Engineer/ })).toHaveCount(0)
+  })
+
+  test('advanced filters send outcome and ghosting', async ({ page }) => {
+    await setupAuthed(page)
+    await page.goto('/applications')
+    await page.getByRole('button', { name: /Advanced/ }).click()
+    await page.getByLabel('Outcome', { exact: true }).selectOption('REJECTED')
+    const outcomeRequest = page.waitForRequest((r) => r.url().includes('outcome=REJECTED'))
+    await outcomeRequest
+    await page.getByLabel('Outcome', { exact: true }).selectOption('')
+    const ghostRequest = page.waitForRequest((r) => r.url().includes('ghosting=true'))
+    await page.getByLabel('Only ghosting').check()
+    await ghostRequest
+    await expect(page.getByRole('row', { name: /Design Systems Lead/ })).toBeVisible()
+    await expect(page.getByRole('row', { name: /UX Engineer/ })).toHaveCount(0)
   })
 })

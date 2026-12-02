@@ -6,6 +6,10 @@ import type {
   ApplicationQuery,
   ApplicationRequest,
   LinkMetadata,
+  Outcome,
+  Stage,
+  StageCatalog,
+  WaitingOn,
 } from '@/types'
 
 export const getApplications = (params?: ApplicationQuery) =>
@@ -20,8 +24,12 @@ export const createApplication = (data: ApplicationRequest) =>
 export const updateApplication = (id: string, data: ApplicationRequest) =>
   unwrap(api.put<Application>(`/applications/${id}`, data))
 
-export const updateStatus = (id: string, status: string) =>
-  unwrap(api.patch<Application>(`/applications/${id}/status`, { status }))
+export const updateStage = (
+  id: string,
+  body: { stage: Stage; outcome?: Outcome | null; waitingOn?: WaitingOn | null },
+) => unwrap(api.patch<Application>(`/applications/${id}/stage`, body))
+
+export const getStageCatalog = () => unwrap(api.get<StageCatalog>('/applications/stages'))
 
 export const updateReminder = (id: string, recruiterDmReminderEnabled: boolean) =>
   unwrap(api.patch<Application>(`/applications/${id}/reminder`, { recruiterDmReminderEnabled }))
@@ -58,5 +66,3 @@ export const getOverdue = () =>
 export const getLinkMetadata = (url: string) =>
   unwrap(api.get<LinkMetadata>('/applications/link-metadata', { params: { url } }))
 
-export const getStatuses = () =>
-  unwrap(api.get<string[]>('/applications/statuses'))

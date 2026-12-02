@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { StatusBadge } from '@/components/ui/StatusBadge'
+import { PhaseBadge } from '@/components/ui/PhaseBadge'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/feedback'
 import { CalendarIcon, ClockIcon, NoteIcon, RestoreIcon } from '@/components/ui/icons'
@@ -34,7 +34,7 @@ export function ApplicationsCards({ items, archived, onRestore, busyId }: Applic
                     {[app.organization, app.recruiterName].filter(Boolean).join(' · ') || '—'}
                   </div>
                 </div>
-                <StatusBadge status={app.status} />
+                <PhaseBadge app={app} />
               </div>
               <div className="mt-2.5 flex flex-wrap items-center gap-3.5 border-t border-mono-e5 pt-2.5 font-mono text-[11px] text-mono-9">
                 <span className="inline-flex items-center gap-1.5">
