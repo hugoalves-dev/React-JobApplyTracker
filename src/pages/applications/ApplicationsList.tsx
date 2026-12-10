@@ -421,7 +421,7 @@ export default function ApplicationsList() {
                 ))}
               </Select>
             </Field>
-            <Field label="Ghosting" htmlFor="f-ghosting">
+            <Field label="Ghosting" group>
               <label className="flex items-center gap-2 py-2 text-[13px] text-mono-2">
                 <input
                   id="f-ghosting"

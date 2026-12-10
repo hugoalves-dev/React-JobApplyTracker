@@ -63,16 +63,24 @@ export async function loadAssistantHistory(): Promise<AssistantHistoryState> {
   return newHistory()
 }
 
-export async function saveAssistantHistory(
-  conversationId: string,
-  messages: AssistantMessage[],
-): Promise<void> {
-  const key = getHistoryKey()
-  if (!key) return
+let pendingWrite: Promise<void> = Promise.resolve()
 
-  const db = await getDb()
-  await db.put('assistantHistory', {
-    key: key.storageKey,
-    data: await encryptData({ conversationId, messages }, await key.encryptionKey),
+/**
+ * Writes run one at a time in call order. Encryption is async, so two overlapping saves
+ * could otherwise land out of order, e.g. a cleared conversation overwritten by the
+ * last answer that was still being encrypted.
+ */
+export function saveAssistantHistory(conversationId: string, messages: AssistantMessage[]): Promise<void> {
+  const key = getHistoryKey()
+  if (!key) return Promise.resolve()
+
+  const write = pendingWrite.then(async () => {
+    const db = await getDb()
+    await db.put('assistantHistory', {
+      key: key.storageKey,
+      data: await encryptData({ conversationId, messages }, await key.encryptionKey),
+    })
   })
+  pendingWrite = write.catch(() => undefined)
+  return write
 }

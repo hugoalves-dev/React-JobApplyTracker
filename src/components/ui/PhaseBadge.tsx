@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { displayPhase, type PhaseTone } from '@/lib/stages'
+import { displayPhase, useStageCatalog, type PhaseTone } from '@/lib/stages'
 import type { Application } from '@/types'
 
 /** Monochrome hierarchy carried over from the status families: drafts faint, closed outlined, open solid. */
@@ -20,6 +20,7 @@ export const PHASE_DOT: Record<PhaseTone, string> = {
 type PhaseSource = Pick<Application, 'stage' | 'outcome' | 'legacyStatus' | 'status' | 'ghosting'>
 
 export function PhaseBadge({ app, className }: { app: PhaseSource; className?: string }) {
+  useStageCatalog()
   const phase = displayPhase(app)
   return (
     <span className={cn('inline-flex items-center gap-1.5', className)}>

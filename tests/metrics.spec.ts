@@ -20,8 +20,8 @@ test.describe('Metrics', () => {
     const step = (label: string) =>
       funnel.locator('div.flex.items-center', { has: page.getByText(label, { exact: true }) }).first()
     // Seed, last 90 days: 10 dated applications (drafts have no date).
-    await expect(step('Applications')).toContainText('10')
-    await expect(step('Applied')).toContainText('10')
+    await expect(step('Total')).toContainText('10')
+    await expect(step('Candidatura enviada')).toContainText('10')
     await expect(step('Contato')).toContainText('5')
     await expect(step('Teste técnico')).toContainText('3')
     await expect(step('Entrevistas')).toContainText('1')

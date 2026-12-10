@@ -69,3 +69,21 @@ test('the board trusts the backend ghosting flag and never recomputes it', async
   await expect(column).toContainText('Archived Stale Role')
   await expect(column).not.toContainText('ghosting')
 })
+
+test('a failed stage catalog is requested once per page load and the built-in labels stay', async ({ page }) => {
+  await setupAuthed(page)
+  let catalogRequests = 0
+  await page.route('**/api/v1/applications/stages', (route) => {
+    catalogRequests += 1
+    return route.fulfill({ status: 500, json: { message: 'boom' } })
+  })
+  await page.goto('/applications')
+  await expect(page.getByRole('row', { name: /Senior Frontend Engineer/ })).toContainText('Teste técnico')
+
+  await page.getByRole('link', { name: 'Metrics', exact: true }).first().click()
+  await expect(page.getByRole('heading', { name: 'Conversion Funnel' })).toBeVisible()
+  await page.getByRole('link', { name: 'Applications', exact: true }).first().click()
+  await expect(page.getByRole('row', { name: /Senior Frontend Engineer/ })).toContainText('Teste técnico')
+
+  expect(catalogRequests).toBe(1)
+})

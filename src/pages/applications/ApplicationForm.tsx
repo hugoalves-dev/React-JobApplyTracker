@@ -12,6 +12,7 @@ import { formatDateTime, toApiDate, toDateInputValue } from '@/lib/format'
 import { type ApplicationRequest, type Outcome, type Stage, type WaitingOn } from '@/types'
 import { requiresInterviewConfirmation } from '@/lib/interviews'
 import {
+  LEGACY_LABEL,
   OPEN_LABEL,
   STAGE_ORDER,
   allowedOutcomes,
@@ -171,7 +172,8 @@ export default function ApplicationForm() {
   const outcome = watch('outcome')
   const markDm = watch('markDmSent')
   const isDraft = stage === 'DRAFT'
-  const legacyStatus = existing.data && !existing.data.stage ? (existing.data.legacyStatus ?? existing.data.status) : null
+  const legacyRecord = existing.data && !existing.data.stage ? existing.data : null
+  const legacyStatus = legacyRecord?.legacyStatus ?? legacyRecord?.status ?? null
   const outcomeOptions = stage ? allowedOutcomes(stage) : []
 
   // An outcome the new stage does not allow (e.g. HIRED after leaving OFFER) is dropped, not silently sent.
@@ -260,12 +262,12 @@ export default function ApplicationForm() {
             <Input id="vacancyLink" className="mono" placeholder="https://…" {...register('vacancyLink')} />
           </Field>
 
-          {legacyStatus && (
+          {legacyRecord && (
             <div className="sm:col-span-2 rounded border border-mono-e5 border-l-[3px] border-l-mono-2 bg-surface-highlight px-3.5 py-2.5 text-[13px] text-mono-2">
-              Status antigo: "{legacyStatus}". Escolha a etapa para salvar.
+              {legacyStatus ? `${LEGACY_LABEL}: "${legacyStatus}"` : LEGACY_LABEL}. Escolha a etapa para salvar.
             </div>
           )}
-          <Field label="Stage" htmlFor="stage" error={errors.stage?.message}>
+          <Field label="Stage" required htmlFor="stage" error={errors.stage?.message}>
             <Select id="stage" {...register('stage', { required: 'Choose a stage' })}>
               {!stage && <option value="">— Choose a stage —</option>}
               {STAGE_ORDER.map((key) => (
@@ -286,8 +288,8 @@ export default function ApplicationForm() {
             </Select>
           </Field>
           {stage && !isDraft && !outcome && (
-            <Field label="Waiting on" full htmlFor="waitingOn-COMPANY">
-              <div role="radiogroup" aria-label="Waiting on" className="flex gap-5 py-2 text-[13px] text-mono-2">
+            <Field label="Waiting on" full group>
+              <div className="flex gap-5 py-2 text-[13px] text-mono-2">
                 {(['COMPANY', 'CANDIDATE'] as const).map((key) => (
                   <label key={key} className="flex items-center gap-2">
                     <input id={`waitingOn-${key}`} type="radio" value={key} {...register('waitingOn')} />

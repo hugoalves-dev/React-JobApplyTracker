@@ -314,6 +314,22 @@ test.describe('Ask ApplyWell assistant', () => {
     await dialog.getByRole('button', { name: 'Clear conversation' }).click()
     await expect(dialog.getByText('How many applications?')).toBeHidden()
 
+    // The save is async; reloading before it commits would test the race, not the clear.
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const [{ getDb }, { decryptData, getEncryptionKey }] = await Promise.all([
+            import('../src/lib/db'),
+            import('../src/lib/crypto'),
+          ])
+          const entry = await (await getDb()).get('assistantHistory', 'assistant-history:user-1')
+          if (!entry) return -1
+          const stored = await decryptData<{ messages: unknown[] }>(entry.data, await getEncryptionKey('user-1'))
+          return stored.messages.length
+        }),
+      )
+      .toBe(0)
+
     await page.reload()
     await page.getByRole('button', { name: 'Open Ask ApplyWell' }).click()
     await expect(page.getByRole('dialog', { name: 'Ask ApplyWell' }).getByText('How many applications?')).toBeHidden()

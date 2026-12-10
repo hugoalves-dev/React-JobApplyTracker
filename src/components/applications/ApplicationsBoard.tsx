@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { NoteIcon } from '@/components/ui/icons'
 import { PHASE_BADGE, PHASE_DOT, PhaseBadge } from '@/components/ui/PhaseBadge'
 import { formatDate } from '@/lib/format'
-import { LEGACY_LABEL, STAGE_ORDER, isLegacy, stageLabel, type PhaseTone } from '@/lib/stages'
+import { LEGACY_LABEL, STAGE_ORDER, isLegacy, stageLabel, useStageCatalog, type PhaseTone } from '@/lib/stages'
 import type { Application } from '@/types'
 
 interface Column {
@@ -26,6 +26,7 @@ function columns(items: Application[]): Column[] {
 }
 
 export function ApplicationsBoard({ items }: { items: Application[] }) {
+  useStageCatalog()
   return (
     <div className="grid auto-cols-[minmax(190px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
       {columns(items).map(({ key, label, tone, cards }) => (
