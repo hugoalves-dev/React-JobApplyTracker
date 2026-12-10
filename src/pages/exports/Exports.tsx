@@ -168,7 +168,7 @@ function ManualExportPanel({ onExported }: { onExported: () => void }) {
         filters,
         columns: selectedColumns ?? [],
       })
-      saveBlob(download.blob, download.fileName)
+      await saveBlob(download.blob, download.fileName)
       setResult({
         fileName: download.fileName,
         recordCount: download.recordCount,

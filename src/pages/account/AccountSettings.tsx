@@ -7,6 +7,8 @@ import { Switch } from '@/components/ui/Toggle'
 import { ConfirmDialog } from '@/components/ui/Dialog'
 import { CenteredSpinner, ErrorNote, Spinner } from '@/components/ui/feedback'
 import { useAsync } from '@/hooks/useAsync'
+import { useAppResume } from '@/hooks/useAppResume'
+import { openAuthorizationUrl } from '@/lib/native'
 import { changePassword, updateProfile } from '@/api/auth'
 import {
   getGoogleDriveStatus,
@@ -394,6 +396,7 @@ function GoogleDriveSection() {
     () => getGoogleDriveStatus().catch(() => ({ connected: false })),
     [],
   )
+  useAppResume(reload)
   const connected = data?.connected
   const [folderInput, setFolderInput] = useState('')
   const [folderSaving, setFolderSaving] = useState(false)
@@ -408,7 +411,7 @@ function GoogleDriveSection() {
     setConnError(null)
     try {
       const { authorizationUrl } = await startGoogleDriveOAuth()
-      window.location.href = authorizationUrl
+      if (!(await openAuthorizationUrl(authorizationUrl))) setConn(false)
     } catch {
       setConnError('Could not start the Google Drive connection.')
       setConn(false)

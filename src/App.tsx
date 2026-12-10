@@ -4,6 +4,8 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ProtectedRoute } from '@/components/layout/ProtectedRoute'
 import { CenteredSpinner } from '@/components/ui/feedback'
 import { OfflineBanner } from '@/components/ui/OfflineBanner'
+import { NativeShell } from '@/components/native/NativeShell'
+import { isNativeApp } from '@/lib/native'
 import { me } from '@/api/auth'
 import { useAuthStore } from '@/store/authStore'
 import { useSyncReplay } from '@/hooks/useSyncReplay'
@@ -64,8 +66,14 @@ export default function App() {
   return (
     <>
       <OfflineBanner />
+      <NativeShell />
       <Routes>
-      <Route path="/" element={accessToken ? <Navigate to="/dashboard" replace /> : <Landing />} />
+      <Route
+        path="/"
+        element={
+          accessToken ? <Navigate to="/dashboard" replace /> : isNativeApp() ? <Navigate to="/login" replace /> : <Landing />
+        }
+      />
       <Route path="/login" element={accessToken ? <Navigate to="/dashboard" replace /> : <Login />} />
       <Route path="/register" element={accessToken ? <Navigate to="/dashboard" replace /> : <Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />

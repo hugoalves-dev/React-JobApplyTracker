@@ -64,3 +64,9 @@ test-results*.txt
 latest-test-output.log
 playwright-report/
 *.tsbuildinfo
+
+# Android (Capacitor) — secrets and local SDK config never go to git
+*.jks
+*.keystore
+android/keystore.properties
+android/local.properties

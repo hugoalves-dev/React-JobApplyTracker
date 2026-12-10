@@ -1,3 +1,5 @@
+import { syncSystemBars } from './native'
+
 export type Theme = 'light' | 'dark'
 
 export function getInitialTheme(): Theme {
@@ -9,6 +11,7 @@ export function getInitialTheme(): Theme {
 export function applyTheme(theme: Theme) {
   document.documentElement.classList.toggle('dark', theme === 'dark')
   localStorage.setItem('theme', theme)
+  syncSystemBars(theme)
   document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute('href', `/favicon-${theme}.svg`)
 }
 

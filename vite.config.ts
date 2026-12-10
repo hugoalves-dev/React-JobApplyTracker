@@ -5,7 +5,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 const basePath = process.env.VITE_BASE_PATH || '/'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: basePath,
   resolve: {
     alias: {
@@ -22,7 +22,9 @@ export default defineConfig({
   },
   plugins: [
     react(),
-    VitePWA({
+    // The Android shell ships the assets inside the APK; a service worker there would
+    // only add a second, stale cache layer on top of the WebView.
+    mode !== 'android' && VitePWA({
       registerType: 'autoUpdate',
       // Use the manifest we manage ourselves
       manifest: false,
@@ -55,4 +57,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

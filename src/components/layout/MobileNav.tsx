@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { ChatIcon, CoffeeIcon } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
@@ -8,10 +8,20 @@ import { NAV_ITEMS } from './navigation'
 export function MobileNav({ onOpenAssistant }: { onOpenAssistant: () => void }) {
   const [open, setOpen] = useState(false)
 
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
+
   return (
     <>
       {open && (
         <div
+          data-overlay-open
           className="fixed inset-0 z-40 bg-mono-0/20 backdrop-blur-[2px]"
           onClick={() => setOpen(false)}
         />

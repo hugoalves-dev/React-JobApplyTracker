@@ -58,7 +58,10 @@ export function refreshAccessToken(): Promise<string> {
         return token
       })
       .catch((error) => {
-        useAuthStore.getState().logout()
+        // Offline/timeouts (e.g. resuming the Android app without signal) must not
+        // wipe a session the server never rejected.
+        const status = (error as AxiosError).response?.status
+        if (status === 400 || (status && AUTH_FAILURE.has(status))) useAuthStore.getState().logout()
         throw error
       })
       .finally(() => {
