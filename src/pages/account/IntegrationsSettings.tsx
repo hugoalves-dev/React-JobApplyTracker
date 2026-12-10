@@ -6,6 +6,8 @@ import { Switch } from '@/components/ui/Toggle'
 import { ConfirmDialog } from '@/components/ui/Dialog'
 import { CenteredSpinner, ErrorNote, Spinner } from '@/components/ui/feedback'
 import { useAsync } from '@/hooks/useAsync'
+import { useAppResume } from '@/hooks/useAppResume'
+import { openAuthorizationUrl } from '@/lib/native'
 import { errorMessage } from '@/lib/utils'
 import {
   deleteTinyFetchSettings,
@@ -316,7 +318,7 @@ function GmailAccountRow({ account, onChanged }: { account: GmailAccount; onChan
                     'reconnect',
                     async () => {
                       const { authorizationUrl } = await startGmailOAuth(account.profileName)
-                      window.location.href = authorizationUrl
+                      await openAuthorizationUrl(authorizationUrl)
                     },
                     'Could not start reconnection.',
                   )
@@ -372,6 +374,7 @@ function GmailAccountRow({ account, onChanged }: { account: GmailAccount; onChan
 
 function GmailSection() {
   const { data, loading, reload } = useAsync<GmailStatus | null>(() => getGmailStatus().catch(() => null), [])
+  useAppResume(reload)
   const [searchParams, setSearchParams] = useSearchParams()
   const [profile, setProfile] = useState('')
   const [busy, setBusy] = useState(false)
@@ -395,7 +398,7 @@ function GmailSection() {
     setError(null)
     try {
       const { authorizationUrl } = await startGmailOAuth(profile.trim() || undefined)
-      window.location.href = authorizationUrl
+      if (!(await openAuthorizationUrl(authorizationUrl))) setBusy(false)
     } catch (err) {
       setError(errorMessage(err, 'Could not start the Gmail connection.'))
       setBusy(false)

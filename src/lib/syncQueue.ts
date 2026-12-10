@@ -25,8 +25,10 @@ export async function enqueueOfflineMutation(
 
   if ('serviceWorker' in navigator) {
     try {
-      const reg = await navigator.serviceWorker.ready
-      if ('sync' in reg) await reg.sync.register('sync-mutations')
+      // getRegistration() resolves even when no worker is registered (Android shell);
+      // `ready` would hang the offline request forever there.
+      const reg = await navigator.serviceWorker.getRegistration()
+      if (reg && 'sync' in reg) await reg.sync.register('sync-mutations')
     } catch {
       // Background Sync not available in this context — online event handles it.
     }

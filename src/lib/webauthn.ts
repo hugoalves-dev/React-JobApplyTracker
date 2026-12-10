@@ -1,3 +1,5 @@
+import { isNativeApp } from './native'
+
 /**
  * WebAuthn helpers bridging the backend's JSON passkey options to the browser
  * `navigator.credentials` API. The backend sends/receives binary fields
@@ -5,8 +7,13 @@
  * browser works with `ArrayBuffer`s — these helpers translate both ways.
  */
 
-/** True when the browser exposes the WebAuthn platform authenticator API. */
+/**
+ * True when the browser exposes the WebAuthn platform authenticator API. The Android
+ * WebView exposes the API but rejects every ceremony until WebAuthn support is wired
+ * through androidx.webkit + Digital Asset Links, so passkeys stay web-only for now.
+ */
 export const isPasskeySupported = (): boolean =>
+  !isNativeApp() &&
   typeof window !== 'undefined' &&
   typeof window.PublicKeyCredential === 'function' &&
   typeof navigator.credentials?.create === 'function'

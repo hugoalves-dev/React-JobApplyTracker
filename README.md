@@ -124,6 +124,20 @@ npm run test:e2e:ui      # Playwright UI mode
 npm run test:e2e:report  # Open the HTML report
 ```
 
+## Android App
+
+The same bundle ships as an Android app through [Capacitor](https://capacitorjs.com/).
+Requires Node 22+, JDK 21 and Android Studio with SDK 36.
+
+```bash
+npm run android:sync   # web build (mode android) + cap sync
+npm run android:open   # open in Android Studio
+npm run android:apk    # debug APK
+```
+
+Details (auth/CORS model, native behaviour, CI signing secrets, limitations):
+[`docs/android.md`](docs/android.md).
+
 ## E2E Tests
 
 Tests live in `tests/` and run against a **stateful in-memory mock** of the
