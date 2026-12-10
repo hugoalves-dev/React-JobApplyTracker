@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { getStageCatalog } from '@/api/applications'
 import type { Application, Outcome, Stage, StageCatalog, WaitingOn } from '@/types'
 
@@ -58,7 +58,7 @@ export const stageIndex = (stage: Stage | null | undefined) => (stage ? STAGE_OR
 export const isProgress = (stage: Stage | null | undefined) => stageIndex(stage) >= stageIndex('RECRUITER_SCREEN')
 
 /** A record the migration could not convert: it still shows its legacy status and needs a stage to be saved. */
-export const isLegacy = (app: Pick<Application, 'stage' | 'legacyStatus' | 'status'>) => !app.stage
+export const isLegacy = (app: Pick<Application, 'stage'>) => !app.stage
 
 /** HIRED only after an offer; a draft can only be withdrawn. */
 export function allowedOutcomes(stage: Stage | null | undefined): Outcome[] {
@@ -87,21 +87,29 @@ export function displayPhase(app: Pick<Application, 'stage' | 'outcome' | 'legac
   }
 }
 
-/** Loads live labels once; every helper above falls back to the constants until it arrives. */
+let catalogRequest: Promise<void> | null = null
+const listeners = new Set<() => void>()
+
+/** One request per page load, shared by every caller; a failure is kept too, so the fallbacks stay in use. */
+function loadStageCatalog() {
+  catalogRequest ??= getStageCatalog().then(
+    (loaded) => {
+      liveCatalog = loaded
+      listeners.forEach((listener) => listener())
+    },
+    () => undefined,
+  )
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  loadStageCatalog()
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/** Live labels; every helper above falls back to the constants until they arrive, and subscribers re-render when they do. */
 export function useStageCatalog(): StageCatalog | null {
-  const [catalog, setCatalog] = useState<StageCatalog | null>(liveCatalog)
-  useEffect(() => {
-    if (liveCatalog) return
-    let cancelled = false
-    getStageCatalog()
-      .then((loaded) => {
-        liveCatalog = loaded
-        if (!cancelled) setCatalog(loaded)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
-  return catalog
+  return useSyncExternalStore(subscribe, () => liveCatalog)
 }

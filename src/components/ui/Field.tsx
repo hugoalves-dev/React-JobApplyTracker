@@ -14,22 +14,41 @@ interface FieldProps {
   error?: string
   full?: boolean
   htmlFor?: string
+  /** Labels a set of controls (radios, a checkbox with its own label) through fieldset/legend instead of one control. */
+  group?: boolean
   children: ReactNode
 }
 
-export function Field({ label, required, hint, error, full, htmlFor, children }: FieldProps) {
+export function Field({ label, required, hint, error, full, htmlFor, group, children }: FieldProps) {
+  const caption = (
+    <>
+      {label}
+      {required && <span className="text-mono-9"> *</span>}
+    </>
+  )
+  const footer = error ? (
+    <span className="text-[11px] text-danger">{error}</span>
+  ) : hint ? (
+    <span className="font-mono text-[10.5px] text-mono-9">{hint}</span>
+  ) : null
+  const className = cn('flex min-w-0 flex-col gap-1.5', full && 'col-span-full')
+
+  if (group) {
+    return (
+      <fieldset className={className}>
+        <legend className="mb-1.5 text-[12.5px] font-medium text-mono-2">{caption}</legend>
+        {children}
+        {footer}
+      </fieldset>
+    )
+  }
   return (
-    <div className={cn('flex flex-col gap-1.5', full && 'col-span-full')}>
+    <div className={className}>
       <label htmlFor={htmlFor} className="text-[12.5px] font-medium text-mono-2">
-        {label}
-        {required && <span className="text-mono-9"> *</span>}
+        {caption}
       </label>
       {children}
-      {error ? (
-        <span className="text-[11px] text-danger">{error}</span>
-      ) : hint ? (
-        <span className="font-mono text-[10.5px] text-mono-9">{hint}</span>
-      ) : null}
+      {footer}
     </div>
   )
 }

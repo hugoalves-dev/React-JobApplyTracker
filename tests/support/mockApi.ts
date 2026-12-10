@@ -222,14 +222,6 @@ export async function installMockApi(page: Page, options: MockOptions = {}): Pro
       }
     }
 
-    const stageMatch = path.match(/^\/applications\/([^/]+)\/stage$/)
-    if (stageMatch && method === 'PATCH') {
-      const idx = active.findIndex((a) => a.id === stageMatch[1])
-      if (idx < 0) return json(route, { message: 'not found' }, 404)
-      active[idx] = { ...active[idx], ...(request.postDataJSON() as Partial<Application>), legacyStatus: null }
-      return json(route, active[idx])
-    }
-
     const patchMatch = path.match(/^\/applications\/([^/]+)\/(status|reminder|mark-dm-sent)$/)
     if (patchMatch && method === 'PATCH') {
       const found = active.find((a) => a.id === patchMatch[1])

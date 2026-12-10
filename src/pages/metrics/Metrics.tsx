@@ -69,8 +69,8 @@ export default function Metrics() {
     const reached = (stage: Stage) => converted.filter((a) => stageIndex(a.stage) >= stageIndex(stage)).length
 
     const funnel = [
-      { label: 'Applications', value: total },
-      { label: 'Applied', value: reached('APPLIED') },
+      { label: 'Total', value: total },
+      { label: stageLabel('APPLIED'), value: reached('APPLIED') },
       { label: 'Contato', value: reached('RECRUITER_SCREEN') },
       { label: stageLabel('ASSESSMENT'), value: reached('ASSESSMENT') },
       { label: stageLabel('INTERVIEW'), value: reached('INTERVIEW') },

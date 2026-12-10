@@ -1,5 +1,5 @@
 import { test, expect, setupAuthed } from './support/fixtures'
-import { MOCK_SUMMARY } from './support/data'
+import { MOCK_SUMMARY, seedApplications } from './support/data'
 
 test.describe('Dashboard', () => {
   test.beforeEach(async ({ page }) => {
@@ -66,4 +66,19 @@ test.describe('Dashboard edge cases', () => {
     await expect(ghostingCard.getByText('0%', { exact: true })).toBeVisible()
     await expect(ghostingCard.getByText('0 ghosted')).toBeVisible()
   })
+})
+
+test('To Send Later lists only open drafts', async ({ page }) => {
+  await setupAuthed(page)
+  const draft = seedApplications().find((a) => a.stage === 'DRAFT')!
+  const withdrawn = { ...draft, id: 'app-withdrawn', vacancyName: 'Withdrawn Draft', outcome: 'WITHDREW' }
+  await page.route('**/api/v1/applications?*', (route) =>
+    new URL(route.request().url()).searchParams.get('stage') === 'DRAFT'
+      ? route.fulfill({ json: { applications: [draft, withdrawn], pageNumber: 0, pageSize: 50, totalElements: 2, totalPages: 1 } })
+      : route.fallback(),
+  )
+  await page.goto('/dashboard')
+
+  await expect(page.getByText(draft.vacancyName)).toBeVisible()
+  await expect(page.getByText('Withdrawn Draft')).toHaveCount(0)
 })

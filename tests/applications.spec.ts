@@ -292,6 +292,7 @@ test.describe('Stage filters', () => {
     await outcomeRequest
     await page.getByLabel('Outcome', { exact: true }).selectOption('')
     const ghostRequest = page.waitForRequest((r) => r.url().includes('ghosting=true'))
+    await expect(page.getByRole('group', { name: 'Ghosting' }).getByRole('checkbox', { name: 'Only ghosting', exact: true })).toBeVisible()
     await page.getByLabel('Only ghosting').check()
     await ghostRequest
     await expect(page.getByRole('row', { name: /Design Systems Lead/ })).toBeVisible()

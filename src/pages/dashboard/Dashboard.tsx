@@ -64,8 +64,9 @@ export default function Dashboard() {
       const [summary, overdue, toSend] = await Promise.all([
         getDashboardSummary(),
         getOverdue().catch(() => [] as Application[]),
-        getApplications({ stage: 'DRAFT', size: 8 })
-          .then((p) => p.applications ?? [])
+        // The API has no "open only" filter, so closed drafts (e.g. withdrawn) are dropped here.
+        getApplications({ stage: 'DRAFT', size: 50 })
+          .then((p) => (p.applications ?? []).filter((a) => !a.outcome).slice(0, 8))
           .catch(() => [] as Application[]),
       ])
       return { summary, overdue, toSend }

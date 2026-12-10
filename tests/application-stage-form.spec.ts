@@ -28,7 +28,7 @@ test('a legacy record cannot be saved until a stage is chosen', async ({ page })
   await page.getByLabel('Note', { exact: true }).fill('only a note')
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
 
-  await page.getByLabel('Stage', { exact: true }).selectOption('OFFER')
+  await page.getByLabel('Stage *', { exact: true }).selectOption('OFFER')
   await page.getByLabel('Outcome', { exact: true }).selectOption('HIRED')
   const request = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/applications/app-legacy'))
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -42,7 +42,7 @@ test('a new application starts as sent and waiting on the company', async ({ pag
   await setupAuthed(page)
   await page.goto('/applications/new')
 
-  await expect(page.getByLabel('Stage', { exact: true })).toHaveValue('APPLIED')
+  await expect(page.getByLabel('Stage *', { exact: true })).toHaveValue('APPLIED')
   await expect(page.getByLabel('Outcome', { exact: true })).toHaveValue('')
   await expect(page.getByRole('radio', { name: 'Empresa' })).toBeChecked()
 
@@ -57,7 +57,7 @@ test('a draft clears the date and can only be withdrawn', async ({ page }) => {
   await setupAuthed(page)
   await page.goto('/applications/app-2/edit')
 
-  await page.getByLabel('Stage', { exact: true }).selectOption('DRAFT')
+  await page.getByLabel('Stage *', { exact: true }).selectOption('DRAFT')
   await expect(page.getByLabel('Application Date')).toBeDisabled()
   const outcomes = await page.getByLabel('Outcome', { exact: true }).locator('option').allTextContents()
   expect(outcomes).toEqual(['Em andamento', 'Desisti'])
@@ -74,7 +74,7 @@ test('closing hides waiting-on and sends it as null; hired needs an offer', asyn
 
   const outcomeOptions = () => page.getByLabel('Outcome', { exact: true }).locator('option').allTextContents()
   expect(await outcomeOptions()).not.toContain('Contratado')
-  await page.getByLabel('Stage', { exact: true }).selectOption('OFFER')
+  await page.getByLabel('Stage *', { exact: true }).selectOption('OFFER')
   expect(await outcomeOptions()).toContain('Contratado')
 
   await page.getByLabel('Outcome', { exact: true }).selectOption('ROLE_CANCELLED')
@@ -97,7 +97,7 @@ test('a hired record opens with its outcome selected', async ({ page }) => {
   )
   await page.goto('/applications/app-hired/edit')
   await expect(page.getByLabel('Outcome', { exact: true })).toHaveValue('HIRED')
-  await expect(page.getByLabel('Stage', { exact: true })).toHaveValue('OFFER')
+  await expect(page.getByLabel('Stage *', { exact: true })).toHaveValue('OFFER')
 })
 
 test('an open stage without an application date is caught in the form', async ({ page }) => {
@@ -113,8 +113,27 @@ test('an open stage without an application date is caught in the form', async ({
   const puts: unknown[] = []
   page.on('request', (r) => { if (r.method() === 'PUT') puts.push(r.postDataJSON()) })
   await page.goto('/applications/app-nodate/edit')
-  await page.getByLabel('Stage', { exact: true }).selectOption('APPLIED')
+  await page.getByLabel('Stage *', { exact: true }).selectOption('APPLIED')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Application date is required')).toBeVisible()
   expect(puts).toEqual([])
+})
+
+test('a legacy record without any old status still explains the disabled save', async ({ page }) => {
+  await setupAuthed(page)
+  const bare = { ...LEGACY, status: null, legacyStatus: null }
+  await page.route('**/api/v1/applications/app-legacy', (route) => route.fulfill({ json: bare }))
+  await page.goto('/applications/app-legacy/edit')
+
+  await expect(page.getByText('Status antigo. Escolha a etapa para salvar.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+})
+
+test('the waiting-on radios are named by their option and grouped under the field label', async ({ page }) => {
+  await setupAuthed(page)
+  await page.goto('/applications/new')
+
+  const group = page.getByRole('group', { name: 'Waiting on' })
+  await expect(group.getByRole('radio', { name: 'Empresa', exact: true })).toBeChecked()
+  await expect(group.getByRole('radio', { name: 'Eu', exact: true })).toBeVisible()
 })
