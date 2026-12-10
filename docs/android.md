@@ -80,7 +80,10 @@ gates the web deploy.
 
 - Every PR/push: debug APK uploaded as the `applywell-debug-apk` artifact.
 - Push to `main`/`master` or manual dispatch, **when signing secrets exist**: signed release AAB
-  uploaded as `applywell-release-aab` (`versionCode` = run number).
+  uploaded as `applywell-release-aab` (`versionCode` = run number, `versionName` = `1.0.<run>`).
+- Same events, **when `PLAY_SERVICE_ACCOUNT_JSON` also exists**: the AAB goes to the Google Play
+  internal testing track of `dev.hugojava.applywell` (testers list only, not public). Play only
+  accepts API uploads after the first AAB was uploaded by hand in Play Console.
 
 Required repository secrets for the AAB:
 
@@ -90,15 +93,16 @@ Required repository secrets for the AAB:
 | `ANDROID_KEYSTORE_PASSWORD` | keystore password |
 | `ANDROID_KEY_ALIAS` | key alias |
 | `ANDROID_KEY_PASSWORD` | key password |
+| `PLAY_SERVICE_ACCOUNT_JSON` | optional: JSON key of a service account with release access to the app in Play Console |
 
 Keystores are git-ignored. For a local release build export the same variables plus
 `ANDROID_KEYSTORE_PATH` and run `./gradlew bundleRelease` in `android/`.
 
 ## Before publishing
 
-- **Application ID**: `dev.hugojava.applywell` (reverse of the web domain). Confirm it before the
-  first Play upload: it can never change afterwards.
-- Decide whether to enroll in Play App Signing; the upload key above is then only an upload key.
+- **Application ID**: `dev.hugojava.applywell`, registered in Play Console. It can never change.
+- Play App Signing is on: Google holds the app signing key and the keystore above is only the
+  upload key.
 
 ## Known limitations / follow-ups
 
@@ -110,4 +114,4 @@ Keystores are git-ignored. For a local release build export the same variables p
 - **OAuth return to the app**: the provider callback currently finishes in the browser on the web
   app. Android App Links for `applywell.hugojava.dev` (also via `assetlinks.json`) would bring the
   user straight back into the app.
-- iOS, Play publication, push notifications, Share Target and offline sync are out of scope.
+- iOS, Play production release, push notifications, Share Target and offline sync are out of scope.

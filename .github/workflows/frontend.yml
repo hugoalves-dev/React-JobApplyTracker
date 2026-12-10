@@ -197,6 +197,7 @@ jobs:
       contents: read
     env:
       HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_PLAY_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
       IS_RELEASE_EVENT: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')) }}
 
     steps:
@@ -255,6 +256,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: 1.0.${{ github.run_number }}
 
       - name: Upload release AAB
         if: ${{ env.HAS_SIGNING == 'true' && env.IS_RELEASE_EVENT == 'true' }}
@@ -264,6 +266,18 @@ jobs:
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
+
+      # Play rejects API uploads until the first AAB is uploaded by hand in Play Console.
+      - name: Upload to Google Play (internal testing)
+        if: ${{ env.HAS_SIGNING == 'true' && env.IS_RELEASE_EVENT == 'true' && env.HAS_PLAY_ACCOUNT == 'true' }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: dev.hugojava.applywell
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          releaseName: 1.0.${{ github.run_number }}
+          track: internal
+          status: completed
 
       - name: Remove release keystore
         if: always()
