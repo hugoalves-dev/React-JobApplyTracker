@@ -4,7 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Page, PageHeader } from '@/components/ui/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
-import { Switch, Checkbox, ToggleRow } from '@/components/ui/Toggle'
+import { Switch, ToggleRow } from '@/components/ui/Toggle'
+import { SelectButton } from '@/components/ui/SelectButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { CenteredSpinner, ErrorNote, Spinner } from '@/components/ui/feedback'
 import { useAsync } from '@/hooks/useAsync'
@@ -15,6 +16,7 @@ import {
   LEGACY_LABEL,
   OPEN_LABEL,
   STAGE_ORDER,
+  WAITING_ON,
   allowedOutcomes,
   outcomeLabel,
   stageLabel,
@@ -64,6 +66,15 @@ const EMPTY: FormValues = {
   baseResumeId: '',
   markDmSent: false,
   interviewCount: 0,
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-7 first-of-type:mt-0">
+      <h2 className="eyebrow mb-3 border-b border-mono-e5 pb-2">{title}</h2>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
+    </section>
+  )
 }
 
 function buildRequest(
@@ -241,7 +252,7 @@ export default function ApplicationForm() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Section title="Vacancy">
           <Field label="Vacancy Name" required full htmlFor="vacancyName" error={errors.vacancyName?.message}>
             <Input
               id="vacancyName"
@@ -250,20 +261,20 @@ export default function ApplicationForm() {
               {...register('vacancyName', { required: 'Vacancy name is required' })}
             />
           </Field>
-
-          <Field label="Recruiter Name" htmlFor="recruiterName">
-            <Input id="recruiterName" placeholder="e.g. Priya Nayar" {...register('recruiterName')} />
-          </Field>
           <Field label="Organization" htmlFor="organization">
             <Input id="organization" placeholder="e.g. Linear" {...register('organization')} />
           </Field>
-
+          <Field label="Platform" htmlFor="platform" hint="where you found this vacancy">
+            <Input id="platform" placeholder="e.g. LinkedIn" {...register('platform')} />
+          </Field>
           <Field label="Vacancy Link" full hint="paste the job posting URL" htmlFor="vacancyLink">
             <Input id="vacancyLink" className="mono" placeholder="https://…" {...register('vacancyLink')} />
           </Field>
+        </Section>
 
+        <Section title="Status">
           {legacyRecord && (
-            <div className="sm:col-span-2 rounded border border-mono-e5 border-l-[3px] border-l-mono-2 bg-surface-highlight px-3.5 py-2.5 text-[13px] text-mono-2">
+            <div className="col-span-full rounded border border-mono-e5 border-l-[3px] border-l-mono-2 bg-surface-highlight px-3.5 py-2.5 text-[13px] text-mono-2">
               {legacyStatus ? `${LEGACY_LABEL}: "${legacyStatus}"` : LEGACY_LABEL}. Escolha a etapa para salvar.
             </div>
           )}
@@ -277,32 +288,11 @@ export default function ApplicationForm() {
               ))}
             </Select>
           </Field>
-          <Field label="Outcome" htmlFor="outcome">
-            <Select id="outcome" disabled={!stage} {...register('outcome')} value={outcome}>
-              <option value="">{OPEN_LABEL}</option>
-              {outcomeOptions.map((key) => (
-                <option key={key} value={key}>
-                  {outcomeLabel(key)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {stage && !isDraft && !outcome && (
-            <Field label="Waiting on" full group>
-              <div className="flex gap-5 py-2 text-[13px] text-mono-2">
-                {(['COMPANY', 'CANDIDATE'] as const).map((key) => (
-                  <label key={key} className="flex items-center gap-2">
-                    <input id={`waitingOn-${key}`} type="radio" value={key} {...register('waitingOn')} />
-                    {waitingOnLabel(key)}
-                  </label>
-                ))}
-              </div>
-            </Field>
-          )}
           <Field
             label="Application Date"
             required={!isDraft}
             htmlFor="applicationDate"
+            hint={isDraft ? 'set once you actually apply' : undefined}
             error={errors.applicationDate?.message}
           >
             <Input
@@ -316,18 +306,38 @@ export default function ApplicationForm() {
               })}
             />
           </Field>
+          <Field label="Outcome" htmlFor="outcome" hint="leave open while the process is running">
+            <Select id="outcome" disabled={!stage} {...register('outcome')} value={outcome}>
+              <option value="">{OPEN_LABEL}</option>
+              {outcomeOptions.map((key) => (
+                <option key={key} value={key}>
+                  {outcomeLabel(key)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {stage && !isDraft && !outcome && (
+            <Field label="Waiting on" group hint="who owes the next move">
+              <SelectButton
+                id="waitingOn"
+                options={WAITING_ON.map((key) => ({ value: key, label: waitingOnLabel(key) }))}
+                {...register('waitingOn')}
+              />
+            </Field>
+          )}
+        </Section>
 
+        <Section title="Interviews & next step">
           <Field label="Next Step — Date" htmlFor="nextStepDate">
             <Input id="nextStepDate" type="date" {...register('nextStepDate')} />
           </Field>
-          <Field label="Next Step — Time" htmlFor="nextStepTime">
+          <Field label="Next Step — Time" htmlFor="nextStepTime" hint="defaults to 09:00">
             <Input id="nextStepTime" className="mono" type="time" {...register('nextStepTime')} />
           </Field>
-
           <Field
             label="Interviews"
             htmlFor="interviewCount"
-            hint="how many interviews you've completed for this application"
+            hint="completed interviews for this application"
             error={errors.interviewCount?.message}
           >
             <Input
@@ -344,81 +354,86 @@ export default function ApplicationForm() {
               })}
             />
           </Field>
-          <Field label="Platform" htmlFor="platform" hint="where you found this vacancy">
-            <Input id="platform" placeholder="e.g. LinkedIn" {...register('platform')} />
-          </Field>
-
-          <Field label="Note" full htmlFor="note">
-            <Textarea id="note" rows={3} placeholder="Context, contacts, things to remember…" {...register('note')} />
-          </Field>
-
-          <Field label="Base Resume" full htmlFor="baseResumeId">
-            <Select id="baseResumeId" {...register('baseResumeId')}>
-              <option value="">— Select a base resume —</option>
-              {(resumes.data ?? []).map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                  {r.language ? ` (${r.language})` : ''}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-
-        {isEdit && (existing.data?.driveResumeDocumentUrl || existing.data?.driveResumeFileId) && (
-          <div className="mt-5 rounded border border-mono-e5 border-l-[3px] border-l-mono-2 bg-surface-highlight px-3.5 py-3">
-            <div className="mb-1 text-[11px] uppercase tracking-wide text-mono-5">Generated CV</div>
-            <div className="text-[13px] text-mono-2">
-              {existing.data?.driveResumeFileName ?? 'Generated resume'}
-            </div>
-            {existing.data?.driveResumeGeneratedAt && (
-              <div className="mt-0.5 text-xs text-mono-5">
-                Generated {formatDateTime(existing.data.driveResumeGeneratedAt)}
-              </div>
-            )}
-            {existing.data?.driveResumeDocumentUrl && (
-              <a
-                href={existing.data.driveResumeDocumentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 inline-block text-[13px] text-mono-2 underline underline-offset-2 hover:text-mono-0"
-              >
-                Open in Google Docs ↗
-              </a>
-            )}
+          <div className="col-span-full">
+            <ToggleRow title="Interview Scheduled" sub="An interview has been booked">
+              <Switch aria-label="Interview scheduled" checked={interviewScheduled} onChange={setInterviewScheduled} />
+            </ToggleRow>
           </div>
-        )}
+        </Section>
 
-        <div className="mt-5 border-t border-mono-e5">
-          <ToggleRow title="Recruiter Accepted Connection" sub="The recruiter accepted my LinkedIn connection request">
-            <Switch
-              aria-label="Recruiter accepted connection"
-              checked={rhAcceptedConnection}
-              onChange={setRhAcceptedConnection}
-            />
-          </ToggleRow>
-          <ToggleRow title="Interview Scheduled" sub="An interview has been booked">
-            <Switch
-              aria-label="Interview scheduled"
-              checked={interviewScheduled}
-              onChange={setInterviewScheduled}
-            />
-          </ToggleRow>
-          <ToggleRow title="Mark DM Sent" sub="I've already messaged the recruiter directly">
-            <Checkbox
-              aria-label="Mark DM sent"
-              checked={markDm}
-              onChange={(v) => setValue('markDmSent', v, { shouldDirty: true })}
-            />
-          </ToggleRow>
-        </div>
+        <Section title="Recruiter">
+          <Field label="Recruiter Name" full htmlFor="recruiterName">
+            <Input id="recruiterName" placeholder="e.g. Priya Nayar" {...register('recruiterName')} />
+          </Field>
+          <div className="col-span-full">
+            <ToggleRow title="Recruiter Accepted Connection" sub="The recruiter accepted my LinkedIn connection request">
+              <Switch
+                aria-label="Recruiter accepted connection"
+                checked={rhAcceptedConnection}
+                onChange={setRhAcceptedConnection}
+              />
+            </ToggleRow>
+            <ToggleRow title="DM Sent" sub="I've already messaged the recruiter directly">
+              <Switch
+                aria-label="Mark DM sent"
+                checked={markDm}
+                onChange={(v) => setValue('markDmSent', v, { shouldDirty: true })}
+              />
+            </ToggleRow>
+          </div>
+        </Section>
+
+        <Section title="Resume">
+          <Field label="Base Resume" full htmlFor="baseResumeId">
+            <div className="flex gap-2.5">
+              <Select id="baseResumeId" className="flex-1" {...register('baseResumeId')}>
+                <option value="">— Select a base resume —</option>
+                {(resumes.data ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                    {r.language ? ` (${r.language})` : ''}
+                  </option>
+                ))}
+              </Select>
+              <Button type="button" onClick={() => setResumeDialog(true)}>
+                Create Resume
+              </Button>
+            </div>
+          </Field>
+          {isEdit && (existing.data?.driveResumeDocumentUrl || existing.data?.driveResumeFileId) && (
+            <div className="col-span-full rounded border border-mono-e5 border-l-[3px] border-l-mono-2 bg-surface-highlight px-3.5 py-3">
+              <div className="mb-1 text-[11px] uppercase tracking-wide text-mono-5">Generated CV</div>
+              <div className="text-[13px] text-mono-2">
+                {existing.data?.driveResumeFileName ?? 'Generated resume'}
+              </div>
+              {existing.data?.driveResumeGeneratedAt && (
+                <div className="mt-0.5 text-xs text-mono-5">
+                  Generated {formatDateTime(existing.data.driveResumeGeneratedAt)}
+                </div>
+              )}
+              {existing.data?.driveResumeDocumentUrl && (
+                <a
+                  href={existing.data.driveResumeDocumentUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-block text-[13px] text-mono-2 underline underline-offset-2 hover:text-mono-0"
+                >
+                  Open in Google Docs ↗
+                </a>
+              )}
+            </div>
+          )}
+        </Section>
+
+        <Section title="Notes">
+          <Field label="Note" full htmlFor="note">
+            <Textarea id="note" rows={4} placeholder="Context, contacts, things to remember…" {...register('note')} />
+          </Field>
+        </Section>
 
         <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-mono-e5 pt-[18px]">
           <Button variant="ghost" onClick={() => navigate('/applications')}>
             Cancel
-          </Button>
-          <Button type="button" onClick={() => setResumeDialog(true)}>
-            Create Resume
           </Button>
           <Button type="submit" variant="primary" disabled={isSubmitting || !stage}>
             {isSubmitting ? <Spinner className="border-mono-5 border-t-mono-w" /> : 'Save'}
